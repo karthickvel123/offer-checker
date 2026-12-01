@@ -1,0 +1,315 @@
+{
+  "version": "synthetic-v1",
+  "status": "synthetic_subset_only",
+  "merchantPostersPending": 6,
+  "cases": [
+    {
+      "id": "S01",
+      "image": "posters/S01.png",
+      "sha256": "6da625958de59dcd1904232210fdc4c5129d702d58d5f5c39389b2feab3b44c0",
+      "source": "synthetic",
+      "sourceText": "INR 200 off UPI orders of INR 999 or more. Flat instant discount. No other conditions.",
+      "settings": {
+        "discount": 20000,
+        "minimum": 99900,
+        "inclusive": false,
+        "method": "upi",
+        "currency": "INR"
+      },
+      "expected": {
+        "decision": "mismatch",
+        "discount": 20000,
+        "minimum": 99900,
+        "inclusive": true,
+        "paymentMethod": "upi",
+        "currency": "INR"
+      }
+    },
+    {
+      "id": "S02",
+      "image": "posters/S02.png",
+      "sha256": "95368a0edfc73457147c53ca75dbefc21a41f94643f8efdc0eb50adf33360add",
+      "source": "synthetic",
+      "sourceText": "UPI par flat INR 100 instant off. INR 500 ya zyada ka order. Aur koi shart nahi.",
+      "settings": {
+        "discount": 10000,
+        "minimum": 60000,
+        "inclusive": true,
+        "method": "upi",
+        "currency": "INR"
+      },
+      "expected": {
+        "decision": "mismatch",
+        "discount": 10000,
+        "minimum": 50000,
+        "inclusive": true,
+        "paymentMethod": "upi",
+        "currency": "INR"
+      }
+    },
+    {
+      "id": "S03",
+      "image": "posters/S03.png",
+      "sha256": "1c32a54a7bebe6bf62be45fd200b8896492b66967a8dab0a7b6d249549c8cc90",
+      "source": "synthetic",
+      "sourceText": "Flat INR 150 instant discount on UPI orders above INR 1000. No other conditions.",
+      "settings": {
+        "discount": 15000,
+        "minimum": 100000,
+        "inclusive": true,
+        "method": "upi",
+        "currency": "INR"
+      },
+      "expected": {
+        "decision": "mismatch",
+        "discount": 15000,
+        "minimum": 100000,
+        "inclusive": false,
+        "paymentMethod": "upi",
+        "currency": "INR"
+      }
+    },
+    {
+      "id": "S04",
+      "image": "posters/S04.png",
+      "sha256": "51bdc50a3794a34ec908babe22b9d4c373b270f5b2cd536529c0330632128404",
+      "source": "synthetic",
+      "sourceText": "INR 75 instant off on UPI purchases of INR 400 or more. Flat discount. No other conditions.",
+      "settings": {
+        "discount": 5000,
+        "minimum": 40000,
+        "inclusive": true,
+        "method": "upi",
+        "currency": "INR"
+      },
+      "expected": {
+        "decision": "mismatch",
+        "discount": 7500,
+        "minimum": 40000,
+        "inclusive": true,
+        "paymentMethod": "upi",
+        "currency": "INR"
+      }
+    },
+    {
+      "id": "S05",
+      "image": "posters/S05.png",
+      "sha256": "a77266583ab7dd4fee3f9685284b4afe42761cde294c0889fad4163c205186b1",
+      "source": "synthetic",
+      "sourceText": "Flat INR 250 instant off UPI purchases of INR 1500 or more. No other conditions.",
+      "settings": {
+        "discount": 25000,
+        "minimum": 149900,
+        "inclusive": true,
+        "method": "upi",
+        "currency": "INR"
+      },
+      "expected": {
+        "decision": "mismatch",
+        "discount": 25000,
+        "minimum": 150000,
+        "inclusive": true,
+        "paymentMethod": "upi",
+        "currency": "INR"
+      }
+    },
+    {
+      "id": "S06",
+      "image": "posters/S06.png",
+      "sha256": "4486cba806a75f195474ad4b62d35a503983b38a63cc56fbe9d5adf451f535aa",
+      "source": "synthetic",
+      "sourceText": "UPI par flat INR 50 instant chhoot. INR 300 se zyada ke order par. Aur koi shart nahi.",
+      "settings": {
+        "discount": 5000,
+        "minimum": 30000,
+        "inclusive": true,
+        "method": "upi",
+        "currency": "INR"
+      },
+      "expected": {
+        "decision": "mismatch",
+        "discount": 5000,
+        "minimum": 30000,
+        "inclusive": false,
+        "paymentMethod": "upi",
+        "currency": "INR"
+      }
+    },
+    {
+      "id": "S07",
+      "image": "posters/S07.png",
+      "sha256": "dddaf5f9651f5ac7e5aae97ad729cd56a2c71ca87f6a01a6c763fe23f719955e",
+      "source": "synthetic",
+      "sourceText": "Flat INR 200 instant off on UPI purchases of INR 999 or more. No other conditions.",
+      "settings": {
+        "discount": 20000,
+        "minimum": 99900,
+        "inclusive": true,
+        "method": "upi",
+        "currency": "INR"
+      },
+      "expected": {
+        "decision": "match",
+        "discount": 20000,
+        "minimum": 99900,
+        "inclusive": true,
+        "paymentMethod": "upi",
+        "currency": "INR"
+      }
+    },
+    {
+      "id": "S08",
+      "image": "posters/S08.png",
+      "sha256": "b3b48215a6a36f1cab56252b23fc1ee3e39402ef5326f4227791a6fb8888e374",
+      "source": "synthetic",
+      "sourceText": "UPI par flat INR 100 instant off. INR 500 ya zyada ka order. Aur koi shart nahi.",
+      "settings": {
+        "discount": 10000,
+        "minimum": 50000,
+        "inclusive": true,
+        "method": "upi",
+        "currency": "INR"
+      },
+      "expected": {
+        "decision": "match",
+        "discount": 10000,
+        "minimum": 50000,
+        "inclusive": true,
+        "paymentMethod": "upi",
+        "currency": "INR"
+      }
+    },
+    {
+      "id": "S09",
+      "image": "posters/S09.png",
+      "sha256": "582dab68686fa63d2cf48a3367d8a4b52495669c48de23c3c354b000075c8a9b",
+      "source": "synthetic",
+      "sourceText": "Flat INR 25 instant discount on UPI purchases above INR 200. No other conditions.",
+      "settings": {
+        "discount": 2500,
+        "minimum": 20000,
+        "inclusive": false,
+        "method": "upi",
+        "currency": "INR"
+      },
+      "expected": {
+        "decision": "match",
+        "discount": 2500,
+        "minimum": 20000,
+        "inclusive": false,
+        "paymentMethod": "upi",
+        "currency": "INR"
+      }
+    },
+    {
+      "id": "S10",
+      "image": "posters/S10.png",
+      "sha256": "1c8b1ddce5e1367ef88548bc120fe62ca90668dc2de2b820b21dd8c728380471",
+      "source": "synthetic",
+      "sourceText": "Flat INR 80 instant off on UPI purchases of INR 800 or more. No other conditions.",
+      "settings": {
+        "discount": 8000,
+        "minimum": 80000,
+        "inclusive": true,
+        "method": "upi",
+        "currency": "INR"
+      },
+      "expected": {
+        "decision": "match",
+        "discount": 8000,
+        "minimum": 80000,
+        "inclusive": true,
+        "paymentMethod": "upi",
+        "currency": "INR"
+      }
+    },
+    {
+      "id": "S11",
+      "image": "posters/S11.png",
+      "sha256": "9ea84fea5934d7fec06df213105f48b7c3c807c2cdd4d15f3bc6e9ec91fd36fa",
+      "source": "synthetic",
+      "sourceText": "UPI pe INR 200 tak off. Minimum order INR 999. Discount calculation not specified.",
+      "settings": {
+        "discount": 20000,
+        "minimum": 99900,
+        "inclusive": true,
+        "method": "upi",
+        "currency": "INR"
+      },
+      "expected": {
+        "decision": "clarify",
+        "discount": null,
+        "minimum": 99900,
+        "inclusive": true,
+        "paymentMethod": "upi",
+        "currency": "INR"
+      }
+    },
+    {
+      "id": "S12",
+      "image": "posters/S12.png",
+      "sha256": "7332da2ea9010a36220556db17158a9131762198a5eb0ffca55b8e653f2d45c1",
+      "source": "synthetic",
+      "sourceText": "10% instant off UPI purchases of INR 1000 or more, capped at INR 200.",
+      "settings": {
+        "discount": 20000,
+        "minimum": 100000,
+        "inclusive": true,
+        "method": "upi",
+        "currency": "INR"
+      },
+      "expected": {
+        "decision": "clarify",
+        "discount": null,
+        "minimum": 100000,
+        "inclusive": true,
+        "paymentMethod": "upi",
+        "currency": "INR"
+      }
+    },
+    {
+      "id": "S13",
+      "image": "posters/S13.png",
+      "sha256": "61dffd21dcd1dce47a71ee3ebe3101f89e59a89df0894c73abea1c9b2ed2166b",
+      "source": "synthetic",
+      "sourceText": "Flat INR 100 off UPI purchases of INR 500 or more, before GST. Instant discount.",
+      "settings": {
+        "discount": 10000,
+        "minimum": 50000,
+        "inclusive": true,
+        "method": "upi",
+        "currency": "INR"
+      },
+      "expected": {
+        "decision": "clarify",
+        "discount": 10000,
+        "minimum": 50000,
+        "inclusive": true,
+        "paymentMethod": "upi",
+        "currency": "INR"
+      }
+    },
+    {
+      "id": "S14",
+      "image": "posters/S14.png",
+      "sha256": "a987372330b4dd1c571bfc300d4786de34096c5054799aadfe59af96321076e2",
+      "source": "synthetic",
+      "sourceText": "Flat INR 150 instant off UPI purchases of INR 1000 or more. Excludes sale items.",
+      "settings": {
+        "discount": 15000,
+        "minimum": 100000,
+        "inclusive": true,
+        "method": "upi",
+        "currency": "INR"
+      },
+      "expected": {
+        "decision": "clarify",
+        "discount": 15000,
+        "minimum": 100000,
+        "inclusive": true,
+        "paymentMethod": "upi",
+        "currency": "INR"
+      }
+    }
+  ]
+}

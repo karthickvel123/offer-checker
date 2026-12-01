@@ -1,0 +1,1680 @@
+"use client";
+import { useEffect, useState, useRef, type ReactNode } from "react";
+import {
+  ScanLine,
+  LayoutDashboard,
+  History,
+  ShieldCheck,
+  FlaskConical,
+  Settings2,
+  Plus,
+  Check,
+  AlertTriangle,
+  RefreshCw,
+  Download,
+  ArrowUpRight,
+  FileImage,
+  CircleHelp,
+  X,
+  Upload,
+  Sparkles,
+  LoaderCircle,
+  LockKeyhole,
+  Link2,
+  CreditCard,
+} from "lucide-react";
+import {
+  plan,
+  money,
+  paise,
+  validateRule,
+  samplePoster,
+  sampleSettings,
+  type Rule,
+  type Case,
+  type Purchase,
+} from "@/lib/offer-engine";
+import type { RunInput } from "@/lib/contracts";
+type Evidence = {
+  verified: boolean;
+  observedCharge: number | null;
+  posterAgreement: boolean | null;
+  captured: boolean;
+  offerAssociation: boolean;
+  explanation: string;
+  paymentId: string;
+};
+type Run = RunInput & {
+  cases: Case[];
+  createdAt: string;
+  evidence: Record<string, Evidence>;
+  cloud?: boolean;
+};
+type Status = {
+  authenticated?: boolean;
+  extraction: boolean;
+  payments: boolean;
+  database: boolean;
+  signing: boolean;
+};
+const sample: Run = {
+  id: "2f8f9530-a108-4c0a-936b-e949774817a0",
+  title: "UPI weekend offer",
+  poster: samplePoster,
+  settings: sampleSettings,
+  sourceText:
+    "Get ₹200 OFF on UPI orders of ₹999 or more. Flat instant discount. INR. No additional conditions.",
+  source: "sample",
+  version: 1,
+  confirmed: true,
+  cases: plan(samplePoster, sampleSettings),
+  createdAt: "2026-11-30T00:00:00Z",
+  evidence: {},
+};
+const inputOf = (r: Run): RunInput => ({
+  id: r.id,
+  title: r.title,
+  poster: r.poster,
+  settings: r.settings,
+  sourceText: r.sourceText,
+  source: r.source,
+  ...(r.sourceImageKey ? { sourceImageKey: r.sourceImageKey } : {}),
+  ...(r.interpretation ? { interpretation: r.interpretation } : {}),
+  version: r.version,
+  confirmed: true,
+  ...(r.replay ? { replay: r.replay } : {}),
+});
+async function api(path: string, payload?: unknown): Promise<any> {
+  const response = await fetch(
+    `/api/${path}`,
+    payload
+      ? {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }
+      : undefined,
+  );
+  const data = (await response.json()) as any;
+  if (!response.ok) throw new Error(data.error || "Request failed.");
+  return data;
+}
+function download(run: Run) {
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(run, null, 2)], { type: "application/json" }),
+  );
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `offer-check-v${run.version}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+export default function Home() {
+  const [tab, setTab] = useState("Workspace"),
+    [runs, setRuns] = useState<Run[]>([sample]),
+    [selected, setSelected] = useState(0),
+    [status, setStatus] = useState<Status>({
+      extraction: false,
+      payments: false,
+      database: false,
+      signing: false,
+    }),
+    [modal, setModal] = useState<string | null>(null),
+    [notice, setNotice] = useState(""),
+    [busy, setBusy] = useState(""),
+    [detail, setDetail] = useState<Case | null>(null),
+    [offerId, setOfferId] = useState(""),
+    [ready, setReady] = useState(false),
+    [pending, setPending] = useState<Record<string, any>>({});
+  const run = runs[selected] ?? sample,
+    mismatches = run.cases.filter((c) => c.difference !== 0),
+    verified = Object.values(run.evidence).filter((e) => e.verified).length,
+    checkoutReady = status.payments && status.database && status.signing;
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem("offer-checker-v1");
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length) {
+          parsed.forEach((r) => {
+            validateRule(r.poster);
+            validateRule(r.settings);
+            if (!r.evidence || !Array.isArray(r.cases)) throw new Error();
+          });
+          setRuns(parsed);
+        }
+      }
+    } catch {
+      setNotice("Saved drafts could not be loaded. The sample is ready.");
+    }
+    api("status")
+      .then(setStatus)
+      .catch(() => setNotice("Could not read connection status."));
+    setReady(true);
+  }, []);
+  useEffect(() => {
+    if (ready)
+      try {
+        localStorage.setItem("offer-checker-v1", JSON.stringify(runs));
+      } catch {
+        setNotice("Browser storage is full. Export your report to keep it.");
+      }
+  }, [runs, ready]);
+  useEffect(() => {
+    if (!modal) return;
+    const previous = document.activeElement as HTMLElement;
+    const oldOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setModal(null);
+      if (e.key === "Tab") {
+        const nodes = Array.from(
+          document.querySelectorAll<HTMLElement>(
+            ".modal button:not(:disabled), .modal a[href], .modal input:not([hidden]), .modal textarea, .modal select",
+          ),
+        );
+        const first = nodes[0],
+          last = nodes[nodes.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last?.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first?.focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = oldOverflow;
+      previous?.focus();
+    };
+  }, [modal]);
+  function add(next: Run) {
+    setRuns((prev) => [next, ...prev]);
+    setSelected(0);
+    setTab("Workspace");
+    setModal(null);
+  }
+  async function analyze() {
+    setBusy("analyze");
+    try {
+      const result = await api("analyze", inputOf(run));
+      setRuns((prev) =>
+        prev.map((r, i) =>
+          i === selected ? { ...r, cases: result.cases } : r,
+        ),
+      );
+      setNotice(
+        `Checked ${result.cases.length} purchases. ${result.cases.filter((c: Case) => c.difference).length} prediction mismatch found. No payment was made.`,
+      );
+    } catch (e) {
+      setNotice((e as Error).message);
+    } finally {
+      setBusy("");
+    }
+  }
+  async function save() {
+    setBusy("save");
+    try {
+      await api("runs", inputOf(run));
+      setRuns((prev) =>
+        prev.map((r, i) => (i === selected ? { ...r, cloud: true } : r)),
+      );
+      setNotice("Immutable version saved to PostgreSQL.");
+    } catch (e) {
+      setNotice((e as Error).message);
+    } finally {
+      setBusy("");
+    }
+  }
+  async function sync() {
+    setBusy("sync");
+    try {
+      const data = await api("runs");
+      const fetched: Run[] = data.runs.map((r: any) => ({
+        ...r.snapshot,
+        cases: plan(r.snapshot.poster, r.snapshot.settings, r.snapshot.replay),
+        createdAt: r.created_at,
+        cloud: true,
+        evidence: Object.fromEntries(
+          data.evidence
+            .filter(
+              (e: any) =>
+                e.run_id === r.snapshot.id && e.version === r.snapshot.version,
+            )
+            .map((e: any) => [e.case_id, e.evidence]),
+        ),
+      }));
+      if (fetched.length) {
+        setRuns((prev) => [
+          ...fetched,
+          ...prev.filter(
+            (r) =>
+              !fetched.some((f) => f.id === r.id && f.version === r.version),
+          ),
+        ]);
+        setSelected(0);
+      }
+      setNotice(`Loaded ${fetched.length} saved versions.`);
+    } catch (e) {
+      setNotice((e as Error).message);
+    } finally {
+      setBusy("");
+    }
+  }
+  async function verify(c: Case, payload: any, id: string, version: number) {
+    const evidence = await api("verify", payload);
+    setRuns((prev) =>
+      prev.map((r) =>
+        r.id === id && r.version === version
+          ? { ...r, evidence: { ...r.evidence, [c.id]: evidence }, cloud: true }
+          : r,
+      ),
+    );
+    setNotice(evidence.explanation);
+  }
+  async function checkout(c: Case) {
+    if (!checkoutReady) {
+      setModal("settings");
+      return;
+    }
+    if (!/^offer_[A-Za-z0-9]+$/.test(offerId)) {
+      setNotice("Enter an active Test Mode offer ID in Connections.");
+      setModal("settings");
+      return;
+    }
+    setBusy(c.id);
+    try {
+      if (!(window as any).Razorpay)
+        await new Promise<void>((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "https://checkout.razorpay.com/v1/checkout.js";
+          script.onload = () => resolve();
+          script.onerror = () =>
+            reject(new Error("Could not load Razorpay Checkout."));
+          document.body.appendChild(script);
+        });
+      const result = await api("checkout", {
+        run: inputOf(run),
+        caseId: c.id,
+        offerId,
+      });
+      const id = run.id,
+        version = run.version;
+      const payment = new (window as any).Razorpay({
+        key: result.key,
+        order_id: result.orderId,
+        amount: result.amount,
+        currency: "INR",
+        name: "Offer Checker",
+        description: `Test purchase · ${money(c.amount)}`,
+        theme: { color: "#235b49" },
+        handler: async (response: any) => {
+          const payload = { ...response, token: result.token };
+          setPending((prev) => ({
+            ...prev,
+            [`${id}:${version}:${c.id}`]: payload,
+          }));
+          try {
+            await verify(c, payload, id, version);
+          } catch (e) {
+            setNotice((e as Error).message);
+          } finally {
+            setBusy("");
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            setBusy("");
+            setNotice("Checkout closed. No new verified charge recorded.");
+          },
+        },
+      });
+      payment.on("payment.failed", () => {
+        setBusy("");
+        setNotice("Payment failed. No verified charge recorded.");
+      });
+      payment.open();
+    } catch (e) {
+      setBusy("");
+      setNotice((e as Error).message);
+    }
+  }
+  async function retry(c: Case) {
+    setBusy(c.id);
+    try {
+      await verify(
+        c,
+        pending[`${run.id}:${run.version}:${c.id}`],
+        run.id,
+        run.version,
+      );
+    } catch (e) {
+      setNotice((e as Error).message);
+    } finally {
+      setBusy("");
+    }
+  }
+  const nav = [
+    { name: "Workspace", icon: LayoutDashboard },
+    { name: "Run history", icon: History },
+    { name: "Evidence", icon: ShieldCheck },
+    { name: "Evaluation", icon: FlaskConical },
+  ];
+  return (
+    <div className="shell">
+      <aside className="sidebar">
+        <a className="brand" href="/">
+          <span className="brandmark">
+            <ScanLine size={24} />
+          </span>
+          <span>
+            offer<b>checker</b>
+            <small>CAMPAIGN CONFIDENCE</small>
+          </span>
+        </a>
+        <div className="workspace-switch">
+          <span>OC</span>
+          <div>
+            Merchant workspace<small>Custom Razorpay Checkout</small>
+          </div>
+        </div>
+        <div className="navlabel">WORKSPACE</div>
+        <nav>
+          {nav.map((n) => (
+            <button
+              key={n.name}
+              className={`navitem ${tab === n.name ? "active" : ""}`}
+              onClick={() => setTab(n.name)}
+            >
+              <n.icon size={19} />
+              <span>{n.name}</span>
+              {n.name === "Workspace" && <small>{runs.length}</small>}
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="test-callout">
+            <FlaskConical size={23} />
+            <strong>A safe place to test.</strong>
+            <p>
+              Razorpay Test Mode only.
+              <br />
+              No real money moves.
+            </p>
+            <small>TEST ENVIRONMENT</small>
+          </div>
+          <button className="navitem" onClick={() => setModal("settings")}>
+            <Settings2 size={19} />
+            <span>Connections</span>
+          </button>
+          <a
+            className="navitem"
+            href="https://razorpay.com/docs/payments/offers/standard-integration"
+            target="_blank"
+            rel="noreferrer"
+          >
+            <CircleHelp size={19} />
+            <span>Integration guide</span>
+          </a>
+          <div className="profile">
+            <span>KV</span>
+            <div>
+              Builder workspace<small>AI Offer Checker · v0.1</small>
+            </div>
+          </div>
+        </div>
+      </aside>
+      <div className="main-shell">
+        <header className="topbar">
+          <div className="breadcrumb">
+            Workspace <span>/</span>
+            <b>{tab}</b>
+          </div>
+          <div className="top-actions">
+            {!status.authenticated && (
+              <a
+                className="text-button"
+                href="/signin-with-chatgpt?return_to=/"
+                target="_top"
+              >
+                Sign in
+              </a>
+            )}
+            <span className="environment">
+              <i />
+              Test mode
+            </span>
+            <button
+              className="icon-button"
+              aria-label="Connections"
+              onClick={() => setModal("settings")}
+            >
+              <Settings2 size={18} />
+            </button>
+            <span className="avatar">KV</span>
+          </div>
+        </header>
+        <main>
+          <nav className="mobile-nav" aria-label="Workspace sections">
+            {nav.map((n) => (
+              <button
+                key={n.name}
+                onClick={() => setTab(n.name)}
+                className={tab === n.name ? "selected" : ""}
+              >
+                {n.name}
+              </button>
+            ))}
+          </nav>
+          <div className="page-heading">
+            <div>
+              <p className="eyebrow">BEFORE YOU HIT SEND</p>
+              <h1>
+                {tab === "Workspace"
+                  ? "Make every offer add up."
+                  : tab === "Run history"
+                    ? "Every run. Every revision."
+                    : tab === "Evidence"
+                      ? "Proof, without the guesswork."
+                      : "Measure what matters."}
+              </h1>
+              <p className="subtitle">
+                {tab === "Workspace"
+                  ? "Check the promise on your poster against the rules at checkout."
+                  : tab === "Run history"
+                    ? "Replay the same purchases. Keep the before and after."
+                    : tab === "Evidence"
+                      ? "Predictions and observed payment outcomes stay separate."
+                      : "An inspectable benchmark, including the cases that need clarification."}
+              </p>
+            </div>
+            <button className="primary" onClick={() => setModal("new")}>
+              <Plus size={18} />
+              New offer check
+            </button>
+          </div>
+          {notice && (
+            <div className="notice" role="status">
+              <CircleHelp size={18} />
+              <span>{notice}</span>
+              <button
+                aria-label="Dismiss message"
+                onClick={() => setNotice("")}
+              >
+                <X size={17} />
+              </button>
+            </div>
+          )}
+          {tab === "Workspace" && (
+            <>
+              <div className="overview-grid">
+                <Metric
+                  label="PURCHASES PLANNED"
+                  value={String(run.cases.length).padStart(2, "0")}
+                  text="Boundary tests + a method control"
+                  icon={<FlaskConical size={20} />}
+                />
+                <Metric
+                  label="PREDICTION MISMATCHES"
+                  value={String(mismatches.length).padStart(2, "0")}
+                  text={
+                    mismatches.length
+                      ? "A checkout rule needs your review"
+                      : "Rules agree on planned purchases"
+                  }
+                  icon={<AlertTriangle size={20} />}
+                  warning={!!mismatches.length}
+                />
+                <Metric
+                  label="VERIFIED PAYMENTS"
+                  value={String(verified).padStart(2, "0")}
+                  text={
+                    verified
+                      ? "Captured and checked server-side"
+                      : "Awaiting merchant-assisted checkout"
+                  }
+                  icon={<ShieldCheck size={20} />}
+                />
+              </div>
+              <section className="panel">
+                <div className="section-bar">
+                  <div>
+                    <span className="overline">CURRENT CHECK</span>
+                    <h2>
+                      {run.title}
+                      <span className="version">v{run.version}</span>
+                    </h2>
+                  </div>
+                  <div className="inline">
+                    <span className="tag neutral">
+                      {run.source === "sample"
+                        ? "Illustrative sample"
+                        : run.source === "ai"
+                          ? "AI-assisted · confirmed"
+                          : "Manually confirmed"}
+                    </span>
+                    <button
+                      className="icon-button"
+                      aria-label="Export report"
+                      onClick={() => download(run)}
+                    >
+                      <Download size={18} />
+                    </button>
+                  </div>
+                </div>
+                <div className="steps">
+                  <span className="complete">
+                    <Check size={16} />
+                    Confirm terms
+                  </span>
+                  <i />
+                  <span className="current">
+                    <FlaskConical size={16} />
+                    Compare & test
+                  </span>
+                  <i />
+                  <span>
+                    <ShieldCheck size={16} />
+                    Verify evidence
+                  </span>
+                  <i />
+                  <span>
+                    <RefreshCw size={16} />
+                    Repair & replay
+                  </span>
+                </div>
+                <div className="comparison">
+                  <div>
+                    <div className="column-label">
+                      <FileImage size={16} />
+                      THE ADVERTISED PROMISE<span>POSTER</span>
+                    </div>
+                    <div className="offer-poster">
+                      <div className="poster-top">
+                        THE WEEKEND EDIT<span>✳</span>
+                      </div>
+                      <div className="poster-money">
+                        {money(run.poster.discount).replace(".00", "")}
+                        <em>OFF</em>
+                      </div>
+                      <p>
+                        A little more joy.
+                        <br />A little less to pay.
+                      </p>
+                      <div className="poster-rule">
+                        Pay with UPI
+                        <small>
+                          On orders {run.poster.inclusive ? "of" : "above"}{" "}
+                          {money(run.poster.minimum).replace(".00", "")}
+                          {run.poster.inclusive ? " or more" : ""}
+                        </small>
+                      </div>
+                      <div className="poster-footer">
+                        {run.source === "sample"
+                          ? "ILLUSTRATIVE OFFER"
+                          : "CONFIRMED TERMS PREVIEW"}
+                        <span>INR · INSTANT DISCOUNT</span>
+                      </div>
+                    </div>
+                    {run.sourceImageKey && (
+                      <a
+                        className="original-poster"
+                        href={`/api/posters?key=${encodeURIComponent(run.sourceImageKey)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <FileImage size={16} />
+                        View original uploaded poster
+                        <ArrowUpRight size={15} />
+                      </a>
+                    )}
+                    <div className="source-quote">
+                      <span>Source text</span>
+                      <p>“{run.sourceText}”</p>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="column-label">
+                      <Settings2 size={16} />
+                      MERCHANT CHECKOUT RULES<span>v{run.version}</span>
+                    </div>
+                    <RuleRow
+                      label="Discount type"
+                      value="Flat instant discount"
+                    />
+                    <RuleRow
+                      label="Discount amount"
+                      value={money(run.settings.discount)}
+                    />
+                    <RuleRow label="Payment method" value="UPI" />
+                    <RuleRow
+                      label="Minimum purchase"
+                      value={`${run.settings.inclusive ? "≥" : ">"} ${money(run.settings.minimum)}`}
+                      flag={
+                        run.poster.inclusive !== run.settings.inclusive ||
+                        run.poster.minimum !== run.settings.minimum
+                      }
+                    />
+                    <RuleRow label="Currency" value="INR · Indian rupee" />
+                    <div className="rule-note">
+                      <CircleHelp size={15} />
+                      <p>
+                        Merchant-declared settings. Razorpay native offer
+                        minimums are inclusive; custom cart logic may differ.
+                      </p>
+                    </div>
+                    <div
+                      className={`finding ${mismatches.length ? "" : "good"}`}
+                    >
+                      <span>
+                        {mismatches.length ? (
+                          <AlertTriangle size={20} />
+                        ) : (
+                          <Check size={20} />
+                        )}
+                      </span>
+                      <div>
+                        <strong>
+                          {mismatches.length
+                            ? "The promise and the rule disagree."
+                            : "The planned predictions agree."}
+                        </strong>
+                        <p>
+                          {mismatches.length
+                            ? `At ${money(mismatches[0].amount)}, the poster predicts ${money(mismatches[0].posterCharge)}. Settings predict ${money(mismatches[0].settingsCharge)}.`
+                            : "Next, verify the observed charge through Test Mode checkout."}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+              <section className="panel">
+                <div className="section-bar">
+                  <div>
+                    <h2>Test the edges. Find the gap.</h2>
+                    <p className="section-sub">
+                      Targeted purchases that a round-number test can miss.
+                    </p>
+                  </div>
+                  <button
+                    className="secondary"
+                    disabled={!!busy}
+                    onClick={analyze}
+                  >
+                    <RefreshCw
+                      size={16}
+                      className={busy === "analyze" ? "spin" : ""}
+                    />
+                    Run checks
+                  </button>
+                </div>
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>TEST PURCHASE</th>
+                        <th>METHOD</th>
+                        <th>POSTER PREDICTS</th>
+                        <th>SETTINGS PREDICT</th>
+                        <th>RESULT</th>
+                        <th>OBSERVED CHARGE</th>
+                        <th />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {run.cases.map((c) => (
+                        <tr
+                          key={c.id}
+                          className={c.difference ? "mismatch-row" : ""}
+                        >
+                          <td>
+                            <strong>{money(c.amount)}</strong>
+                            <small>{c.reason}</small>
+                          </td>
+                          <td>
+                            <span className="method-tag">
+                              {c.method.toUpperCase()}
+                            </span>
+                          </td>
+                          <td>{money(c.posterCharge)}</td>
+                          <td>{money(c.settingsCharge)}</td>
+                          <td>
+                            <span
+                              className={`tag ${c.difference ? "warning" : "success"}`}
+                            >
+                              {c.difference ? (
+                                <AlertTriangle size={13} />
+                              ) : (
+                                <Check size={13} />
+                              )}
+                              {c.difference ? "Mismatch" : "Match"}
+                            </span>
+                          </td>
+                          <td>
+                            {run.evidence[c.id]?.verified ? (
+                              money(run.evidence[c.id].observedCharge!)
+                            ) : (
+                              <span className="pending">
+                                {c.method === "card"
+                                  ? "Prediction only"
+                                  : "Not verified"}
+                              </span>
+                            )}
+                          </td>
+                          <td>
+                            <button
+                              className="table-action"
+                              aria-label={`Inspect ${money(c.amount)} ${c.method} test`}
+                              onClick={() => {
+                                setDetail(c);
+                                setModal("evidence");
+                              }}
+                            >
+                              <ArrowUpRight size={18} />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="table-footer">
+                  <span>
+                    <LockKeyhole size={14} />
+                    All amounts are predictions until a captured payment is
+                    verified.
+                  </span>
+                  <button
+                    className="text-button"
+                    onClick={() => setTab("Evidence")}
+                  >
+                    Inspect evidence
+                    <ArrowUpRight size={15} />
+                  </button>
+                </div>
+              </section>
+              <div className="bottom-grid">
+                <section className="repair-card">
+                  <span className="repair-icon">
+                    <RefreshCw size={24} />
+                  </span>
+                  <div>
+                    <span className="overline">CLOSE THE LOOP</span>
+                    <h3>A better rule. The same tests.</h3>
+                    <p>
+                      Review a correction, create a new version, and replay
+                      these exact purchases.
+                    </p>
+                  </div>
+                  <button
+                    className="secondary"
+                    onClick={() => setModal("repair")}
+                  >
+                    Review correction
+                  </button>
+                </section>
+                <section className="save-card">
+                  <ShieldCheck size={25} />
+                  <div>
+                    <h3>Keep the evidence</h3>
+                    <p>
+                      {run.cloud
+                        ? "This version is saved to PostgreSQL."
+                        : "Drafts stay in this browser. Save a durable version or export your report."}
+                    </p>
+                    <button
+                      className="text-button"
+                      disabled={!!busy}
+                      onClick={save}
+                    >
+                      {busy === "save" ? "Saving…" : "Save run"}
+                      <ArrowUpRight size={15} />
+                    </button>
+                  </div>
+                </section>
+              </div>
+            </>
+          )}
+          {tab === "Run history" && (
+            <section className="panel">
+              <div className="section-bar">
+                <div>
+                  <h2>Version history</h2>
+                  <p className="section-sub">
+                    Browser drafts and immutable server versions.
+                  </p>
+                </div>
+                <button className="secondary" disabled={!!busy} onClick={sync}>
+                  <RefreshCw size={16} />
+                  Load saved runs
+                </button>
+              </div>
+              {runs.map((r, i) => (
+                <button
+                  className="history-row"
+                  key={`${r.id}-${r.version}-${i}`}
+                  onClick={() => {
+                    setSelected(i);
+                    setTab("Workspace");
+                  }}
+                >
+                  <History size={23} />
+                  <div>
+                    <strong>{r.title}</strong>
+                    <small>
+                      {r.source === "sample"
+                        ? "Illustrative sample"
+                        : new Date(r.createdAt).toLocaleString("en-IN")}{" "}
+                      · {r.cloud ? "PostgreSQL" : "Browser draft"}
+                    </small>
+                  </div>
+                  <span className="tag neutral">v{r.version}</span>
+                  <span
+                    className={`tag ${r.cases.some((c) => c.difference) ? "warning" : "success"}`}
+                  >
+                    {r.cases.filter((c) => c.difference).length} mismatches
+                  </span>
+                  <ArrowUpRight size={19} />
+                </button>
+              ))}
+            </section>
+          )}
+          {tab === "Evidence" && (
+            <>
+              <div className="evidence-intro">
+                <ShieldCheck size={32} />
+                <div>
+                  <h2>Three questions. Three separate answers.</h2>
+                  <p>
+                    Was a payment captured? Did its charge agree with the
+                    poster? Can the result be attributed to the offer?
+                  </p>
+                </div>
+              </div>
+              <section className="panel">
+                <div className="section-bar">
+                  <div>
+                    <h2>
+                      {run.title}
+                      <span className="version">v{run.version}</span>
+                    </h2>
+                    <p className="section-sub">
+                      {verified} verified payments · {run.cases.length} planned
+                      purchases
+                    </p>
+                  </div>
+                  <button className="secondary" onClick={() => download(run)}>
+                    <Download size={16} />
+                    Export evidence
+                  </button>
+                </div>
+                {run.cases.map((c) => (
+                  <div className="evidence-row" key={c.id}>
+                    <div>
+                      <strong>
+                        {money(c.amount)}{" "}
+                        <span className="method-tag">
+                          {c.method.toUpperCase()}
+                        </span>
+                      </strong>
+                      <p>
+                        {run.evidence[c.id]?.explanation ||
+                          "No captured payment has been verified for this purchase."}
+                      </p>
+                    </div>
+                    <button
+                      className="secondary"
+                      onClick={() => {
+                        setDetail(c);
+                        setModal("evidence");
+                      }}
+                    >
+                      Inspect case
+                    </button>
+                  </div>
+                ))}
+              </section>
+            </>
+          )}
+          {tab === "Evaluation" && (
+            <>
+              <div className="evaluation-hero">
+                <div>
+                  <span className="eyebrow">HONEST BY DESIGN</span>
+                  <h2>Evidence over accuracy claims.</h2>
+                  <p>
+                    The planned benchmark is 20 labeled posters. Merchant images
+                    and held-out extraction results are pending. The sample is a
+                    demonstration, not a benchmark result.
+                  </p>
+                </div>
+                <FlaskConical size={65} />
+              </div>
+              <div className="overview-grid">
+                <Metric
+                  label="MISMATCH CASES · TARGET"
+                  value="08"
+                  text="Broken offers incorrectly approved"
+                  icon={<AlertTriangle size={20} />}
+                />
+                <Metric
+                  label="VALID MATCHES · TARGET"
+                  value="07"
+                  text="Valid offers correctly approved"
+                  icon={<Check size={20} />}
+                />
+                <Metric
+                  label="AMBIGUOUS · TARGET"
+                  value="05"
+                  text="Cases held for clarification"
+                  icon={<CircleHelp size={20} />}
+                />
+              </div>
+              <section className="panel evaluation-list">
+                <h2>The benchmark checklist</h2>
+                {[
+                  "Freeze 6 permissioned merchant posters and 14 synthetic posters before tuning.",
+                  "Label expected fields, settings and ambiguity independently.",
+                  "Include Hinglish, rotated fine print, low resolution, caps, exclusions and tax conditions.",
+                  "Report false passes, correct matches, clarification holds and field errors.",
+                  "Keep inputs, expected answers, actual outputs, model, prompt version and failures.",
+                ].map((text, i) => (
+                  <div key={text}>
+                    <span>{i + 1}</span>
+                    <p>{text}</p>
+                    <span className="tag neutral">Pending</span>
+                  </div>
+                ))}
+              </section>
+            </>
+          )}
+          <footer className="page-footer">
+            <span>
+              <ScanLine size={15} />
+              Built to check the promise, not assume it.
+            </span>
+            <span>Independent prototype · Razorpay Test Mode</span>
+          </footer>
+        </main>
+      </div>
+      {modal && (
+        <div
+          className="modal-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setModal(null);
+          }}
+        >
+          <section
+            className={`modal ${modal === "new" ? "wide" : ""}`}
+            role="dialog"
+            aria-modal="true"
+            aria-label={
+              modal === "new"
+                ? "New offer check"
+                : modal === "repair"
+                  ? "Review correction"
+                  : modal === "settings"
+                    ? "Connections"
+                    : "Payment evidence"
+            }
+          >
+            <button
+              className="close-modal"
+              autoFocus
+              aria-label="Close dialog"
+              onClick={() => setModal(null)}
+            >
+              <X size={21} />
+            </button>
+            {modal === "new" && (
+              <NewCheck
+                extractionReady={status.extraction}
+                onCreate={(r) => {
+                  add(r);
+                  setNotice(
+                    "Terms confirmed. Boundary tests generated. Payment outcomes are not yet verified.",
+                  );
+                }}
+                onCancel={() => setModal(null)}
+              />
+            )}
+            {modal === "settings" && (
+              <>
+                <span className="eyebrow">SERVER CONNECTIONS</span>
+                <h2>Connect the evidence.</h2>
+                <p className="modal-intro">
+                  The sample works without credentials. Real extraction and
+                  payments require server configuration.
+                </p>
+                <div className="connection-list">
+                  {[
+                    {
+                      name: "Poster extraction",
+                      ok: status.extraction,
+                      detail: "OPENAI_API_KEY + OPENAI_MODEL",
+                    },
+                    {
+                      name: "Razorpay Test Mode",
+                      ok: status.payments,
+                      detail: "RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET",
+                    },
+                    {
+                      name: "PostgreSQL evidence store",
+                      ok: status.database,
+                      detail: "DATABASE_URL · apply db/postgres.sql",
+                    },
+                    {
+                      name: "Signed checkout context",
+                      ok: status.signing,
+                      detail: "APP_SIGNING_SECRET · minimum 32 characters",
+                    },
+                  ].map((c) => (
+                    <div key={c.name}>
+                      <span className="connection-icon">
+                        {c.ok ? <Check size={18} /> : <Link2 size={18} />}
+                      </span>
+                      <div>
+                        <strong>{c.name}</strong>
+                        <small>{c.detail}</small>
+                      </div>
+                      <span className={`tag ${c.ok ? "success" : "neutral"}`}>
+                        {c.ok ? "Configured" : "Not configured"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <label className="field">
+                  Razorpay Test Mode offer ID
+                  <input
+                    value={offerId}
+                    placeholder="offer_…"
+                    onChange={(e) => setOfferId(e.target.value.trim())}
+                  />
+                  <small>
+                    Use an active flat UPI offer in your Test Mode Dashboard.
+                    This ID is not a secret.
+                  </small>
+                </label>
+                <div className="info-box">
+                  <LockKeyhole size={18} />
+                  <p>
+                    API secrets belong in server environment variables. These
+                    badges indicate configuration, not a successful integration
+                    test.
+                  </p>
+                </div>
+                <button
+                  className="primary full"
+                  onClick={() => {
+                    api("status")
+                      .then(setStatus)
+                      .catch((e) => setNotice(e.message));
+                    setModal(null);
+                  }}
+                >
+                  Done
+                </button>
+              </>
+            )}
+            {modal === "repair" && (
+              <Repair
+                run={run}
+                onApply={(settings) => {
+                  const purchases: Purchase[] = run.cases.map(
+                    ({ id, amount, method, reason }) => ({
+                      id,
+                      amount,
+                      method,
+                      reason,
+                    }),
+                  );
+                  const version =
+                    Math.max(
+                      ...runs
+                        .filter((r) => r.id === run.id)
+                        .map((r) => r.version),
+                    ) + 1;
+                  add({
+                    ...inputOf(run),
+                    settings,
+                    version,
+                    replay: purchases,
+                    cases: plan(run.poster, settings, purchases),
+                    createdAt: new Date().toISOString(),
+                    evidence: {},
+                  });
+                  setNotice(
+                    "New prediction version created. Razorpay was not changed. Update the actual offer or custom cart logic, then run fresh checkout tests.",
+                  );
+                }}
+              />
+            )}
+            {modal === "evidence" && detail && (
+              <>
+                <span className="eyebrow">PURCHASE EVIDENCE</span>
+                <h2>
+                  {money(detail.amount)}{" "}
+                  <span className="method-tag">
+                    {detail.method.toUpperCase()}
+                  </span>
+                </h2>
+                <p className="modal-intro">
+                  {detail.reason}. Poster predicts {money(detail.posterCharge)};
+                  settings predict {money(detail.settingsCharge)}.
+                </p>
+                <div className="evidence-checks">
+                  <EvidenceLine
+                    title="Captured payment"
+                    value={
+                      run.evidence[detail.id]?.captured
+                        ? "Captured"
+                        : "Not verified"
+                    }
+                  />
+                  <EvidenceLine
+                    title="Observed charge"
+                    value={
+                      run.evidence[detail.id]?.observedCharge != null
+                        ? money(run.evidence[detail.id].observedCharge!)
+                        : "Unresolved"
+                    }
+                  />
+                  <EvidenceLine
+                    title="Agreement with poster"
+                    value={
+                      run.evidence[detail.id]?.posterAgreement == null
+                        ? "Unresolved"
+                        : run.evidence[detail.id].posterAgreement
+                          ? "Agrees"
+                          : "Disagrees"
+                    }
+                  />
+                  <EvidenceLine
+                    title="Order-level offer association"
+                    value={
+                      run.evidence[detail.id]?.offerAssociation
+                        ? "Associated"
+                        : "Unresolved"
+                    }
+                  />
+                  <EvidenceLine
+                    title="Attribution to offer"
+                    value="Unresolved"
+                  />
+                </div>
+                <div className="info-box">
+                  <CircleHelp size={18} />
+                  <p>
+                    {detail.method === "card"
+                      ? "Card is an ineligible prediction control. Merchant-assisted checkout is UPI-only in this release."
+                      : "Checkout creates an order for the original cart amount with your configured offer. Complete a UPI Test Mode payment; the server then verifies the outcome."}
+                  </p>
+                </div>
+                {detail.method === "upi" && (
+                  <button
+                    className="primary full"
+                    disabled={!!busy}
+                    onClick={() => checkout(detail)}
+                  >
+                    {busy === detail.id ? (
+                      <LoaderCircle size={17} className="spin" />
+                    ) : (
+                      <CreditCard size={17} />
+                    )}
+                    {checkoutReady
+                      ? "Open Test Mode checkout"
+                      : "Configure checkout"}
+                  </button>
+                )}
+                {pending[`${run.id}:${run.version}:${detail.id}`] && (
+                  <button
+                    className="secondary full"
+                    disabled={!!busy}
+                    onClick={() => retry(detail)}
+                  >
+                    <RefreshCw size={16} />
+                    Retry server verification
+                  </button>
+                )}
+              </>
+            )}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
+function Metric({
+  label,
+  value,
+  text,
+  icon,
+  warning = false,
+}: {
+  label: string;
+  value: string;
+  text: string;
+  icon: ReactNode;
+  warning?: boolean;
+}) {
+  return (
+    <section className={`metric ${warning ? "metric-warning" : ""}`}>
+      <div>
+        <span>{label}</span>
+        <i>{icon}</i>
+      </div>
+      <strong>{value}</strong>
+      <p>{text}</p>
+    </section>
+  );
+}
+function RuleRow({
+  label,
+  value,
+  flag = false,
+}: {
+  label: string;
+  value: string;
+  flag?: boolean;
+}) {
+  return (
+    <div className={`rule-row ${flag ? "flagged" : ""}`}>
+      <span>{label}</span>
+      <strong>
+        {value}
+        {flag && <AlertTriangle size={15} />}
+      </strong>
+    </div>
+  );
+}
+function EvidenceLine({ title, value }: { title: string; value: string }) {
+  return (
+    <div>
+      <span>{title}</span>
+      <strong>{value}</strong>
+    </div>
+  );
+}
+function RuleFields({
+  rule,
+  onChange,
+  prefix,
+}: {
+  rule: Rule;
+  onChange: (r: Rule) => void;
+  prefix: string;
+}) {
+  const [discount, setDiscount] = useState(String(rule.discount / 100)),
+    [minimum, setMinimum] = useState(String(rule.minimum / 100)),
+    [error, setError] = useState("");
+  function change(key: "discount" | "minimum", value: string) {
+    key === "discount" ? setDiscount(value) : setMinimum(value);
+    try {
+      onChange({ ...rule, [key]: paise(value) });
+      setError("");
+    } catch (e) {
+      onChange({ ...rule, [key]: NaN });
+      setError((e as Error).message);
+    }
+  }
+  return (
+    <>
+      <div className="field-pair">
+        <label className="field">
+          {prefix} discount (₹)
+          <input
+            inputMode="decimal"
+            value={discount}
+            onChange={(e) => change("discount", e.target.value)}
+          />
+        </label>
+        <label className="field">
+          Minimum purchase (₹)
+          <input
+            inputMode="decimal"
+            value={minimum}
+            onChange={(e) => change("minimum", e.target.value)}
+          />
+        </label>
+      </div>
+      <label className="field">
+        Threshold comparison
+        <select
+          value={rule.inclusive ? "inclusive" : "exclusive"}
+          onChange={(e) =>
+            onChange({ ...rule, inclusive: e.target.value === "inclusive" })
+          }
+        >
+          <option value="inclusive">At least the minimum (≥)</option>
+          <option value="exclusive">More than the minimum (&gt;)</option>
+        </select>
+      </label>
+      {error && <p className="error-text">{error}</p>}
+    </>
+  );
+}
+function NewCheck({
+  extractionReady,
+  onCreate,
+  onCancel,
+}: {
+  extractionReady: boolean;
+  onCreate: (r: Run) => void;
+  onCancel: () => void;
+}) {
+  const [title, setTitle] = useState("New UPI offer"),
+    [poster, setPoster] = useState<Rule>({ ...samplePoster }),
+    [settings, setSettings] = useState<Rule>({ ...sampleSettings }),
+    [sourceText, setSourceText] = useState(""),
+    [confirmed, setConfirmed] = useState(false),
+    [image, setImage] = useState(""),
+    [fileName, setFileName] = useState(""),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [extraction, setExtraction] = useState<any>(null),
+    [resolved, setResolved] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  function read(file?: File) {
+    if (!file) return;
+    if (
+      !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
+      file.size > 5 * 1024 * 1024
+    ) {
+      setError("Choose a PNG, JPEG or WebP image under 5 MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setImage(String(reader.result));
+      setFileName(file.name);
+      setExtraction(null);
+      setConfirmed(false);
+      setResolved(false);
+      setSourceText("");
+      setError("");
+    };
+    reader.readAsDataURL(file);
+  }
+  async function extract() {
+    setBusy(true);
+    setError("");
+    try {
+      const data = await api("extract", { image });
+      setExtraction(data);
+      setSourceText(data.sourceText);
+      setConfirmed(false);
+      setResolved(false);
+      if (
+        data.discount !== null &&
+        data.minimum !== null &&
+        data.inclusive !== null
+      )
+        setPoster({
+          ...samplePoster,
+          discount: data.discount,
+          minimum: data.minimum,
+          inclusive: data.inclusive,
+        });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function submit() {
+    try {
+      validateRule(poster);
+      validateRule(settings);
+      if (!title.trim() || !sourceText.trim())
+        throw new Error("Add an offer name and complete source terms.");
+      if (!confirmed)
+        throw new Error("Confirm the complete terms before generating tests.");
+      if (extraction?.unsupportedTerms.length)
+        throw new Error(
+          "This offer has unsupported conditions and remains held for clarification.",
+        );
+      if (extraction?.needsClarification && !resolved)
+        throw new Error("Resolve the clarification questions first.");
+      setBusy(true);
+      const uploaded = image ? await api("posters", { image }) : null;
+      const input: RunInput = {
+        id: crypto.randomUUID(),
+        title: title.trim(),
+        poster,
+        settings,
+        sourceText,
+        source: extraction ? "ai" : "manual",
+        ...(uploaded ? { sourceImageKey: uploaded.key } : {}),
+        ...(extraction ? { interpretation: extraction } : {}),
+        version: 1,
+        confirmed: true,
+      };
+      onCreate({
+        ...input,
+        cases: plan(poster, settings),
+        createdAt: new Date().toISOString(),
+        evidence: {},
+      });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <span className="eyebrow">NEW OFFER CHECK</span>
+      <h2>Start with the promise.</h2>
+      <p className="modal-intro">
+        One flat instant discount. UPI. INR. Confirm the complete terms before
+        testing.
+      </p>
+      <div className="new-grid">
+        <div>
+          <label className="field">
+            Offer name
+            <input
+              value={title}
+              maxLength={100}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </label>
+          <input
+            ref={fileRef}
+            hidden
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            onChange={(e) => read(e.target.files?.[0])}
+          />
+          <button
+            className="upload-zone"
+            onClick={() => fileRef.current?.click()}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              read(e.dataTransfer.files[0]);
+            }}
+          >
+            {image ? (
+              <img src={image} alt="Uploaded offer poster" />
+            ) : (
+              <>
+                <Upload size={28} />
+                <strong>Drop your offer poster here</strong>
+                <span>or click to upload · PNG, JPG, WebP · 5 MB</span>
+              </>
+            )}
+          </button>
+          {fileName && <p className="field-help">{fileName}</p>}
+          <button
+            className="secondary full"
+            disabled={!image || busy}
+            onClick={extract}
+          >
+            {busy ? (
+              <LoaderCircle className="spin" size={17} />
+            ) : (
+              <Sparkles size={17} />
+            )}
+            Extract poster terms
+          </button>
+          {!extractionReady && (
+            <p className="field-help">
+              AI is not configured. You can enter the poster text and terms
+              manually.
+            </p>
+          )}
+          <label className="field">
+            Complete poster text, including fine print
+            <textarea
+              rows={4}
+              value={sourceText}
+              maxLength={12000}
+              placeholder="Paste the exact words from the poster…"
+              onChange={(e) => {
+                setSourceText(e.target.value);
+                setConfirmed(false);
+              }}
+            />
+          </label>
+          {extraction && (
+            <div className="extraction">
+              <strong>Source evidence</strong>
+              {extraction.evidence.map((e: any, i: number) => (
+                <p key={i}>
+                  <b>{e.field}</b> “{e.quote}”
+                </p>
+              ))}
+              <small>
+                {extraction.model} · {(extraction.latencyMs / 1000).toFixed(1)}s
+              </small>
+              {extraction.questions.map((q: string, i: number) => (
+                <p key={i} className="error-text">
+                  {q}
+                </p>
+              ))}
+              {extraction.unsupportedTerms.length > 0 ? (
+                <p className="error-text">
+                  Held: {extraction.unsupportedTerms.join("; ")}
+                </p>
+              ) : (
+                extraction.needsClarification && (
+                  <label className="check-field">
+                    <input
+                      type="checkbox"
+                      checked={resolved}
+                      onChange={(e) => setResolved(e.target.checked)}
+                    />
+                    I resolved these questions with the merchant and corrected
+                    the fields.
+                  </label>
+                )
+              )}
+            </div>
+          )}
+        </div>
+        <div className="term-editor">
+          <h3>Advertised terms</h3>
+          <RuleFields
+            key={extraction ? JSON.stringify(extraction) : "manual"}
+            rule={poster}
+            onChange={(r) => {
+              setPoster(r);
+              setConfirmed(false);
+            }}
+            prefix="Poster"
+          />
+          <h3>Merchant checkout settings</h3>
+          <RuleFields
+            rule={settings}
+            onChange={setSettings}
+            prefix="Configured"
+          />
+          <div className="info-box">
+            <CircleHelp size={18} />
+            <p>
+              Percentages, cashback, dates, caps, exclusions and tax conditions
+              are outside this flat-discount release.
+            </p>
+          </div>
+          <label className="check-field">
+            <input
+              type="checkbox"
+              checked={confirmed}
+              onChange={(e) => setConfirmed(e.target.checked)}
+            />
+            I checked the complete poster: one flat UPI discount in INR, with no
+            additional conditions.
+          </label>
+        </div>
+      </div>
+      {error && (
+        <p className="error-banner" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="modal-actions">
+        <button className="secondary" onClick={onCancel}>
+          Cancel
+        </button>
+        <button className="primary" disabled={busy} onClick={submit}>
+          <FlaskConical size={17} />
+          Confirm & generate tests
+        </button>
+      </div>
+    </>
+  );
+}
+function Repair({ run, onApply }: { run: Run; onApply: (r: Rule) => void }) {
+  const [settings, setSettings] = useState({ ...run.poster }),
+    [confirmed, setConfirmed] = useState(false),
+    [error, setError] = useState("");
+  return (
+    <>
+      <span className="eyebrow">REVIEW BEFORE REPLAY</span>
+      <h2>Bring the rules into agreement.</h2>
+      <p className="modal-intro">
+        Suggested configuration based on the confirmed poster. Review against
+        your actual offer and custom cart logic.
+      </p>
+      <RuleFields rule={settings} onChange={setSettings} prefix="Revised" />
+      <div className="info-box">
+        <RefreshCw size={19} />
+        <p>
+          This creates a new prediction version and reuses all{" "}
+          {run.cases.length} purchases. It does not modify Razorpay. Old payment
+          evidence stays with the old version.
+        </p>
+      </div>
+      <label className="check-field">
+        <input
+          type="checkbox"
+          checked={confirmed}
+          onChange={(e) => setConfirmed(e.target.checked)}
+        />
+        I reviewed the proposed correction and want to compare it.
+      </label>
+      {error && <p className="error-text">{error}</p>}
+      <button
+        className="primary full"
+        onClick={() => {
+          try {
+            validateRule(settings);
+            if (!confirmed)
+              throw new Error("Review and confirm the correction first.");
+            onApply(settings);
+          } catch (e) {
+            setError((e as Error).message);
+          }
+        }}
+      >
+        <RefreshCw size={17} />
+        Create version & replay
+      </button>
+    </>
+  );
+}
