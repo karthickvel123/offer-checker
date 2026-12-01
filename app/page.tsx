@@ -54,6 +54,8 @@ type Run = RunInput & {
   evidence: Record<string, Evidence>;
   cloud?: boolean;
   attempts?: Record<string, string>;
+  analysisAt?: string;
+  analysisMode?: "local" | "server";
 };
 type Status = {
   authenticated?: boolean;
@@ -117,7 +119,7 @@ function download(run: Run) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export default function Home() {
-  const [tab, setTab] = useState("Workspace"),
+  const [tab, setTab] = useState("Overview"),
     [runs, setRuns] = useState<Run[]>([sample]),
     [selected, setSelected] = useState(0),
     [status, setStatus] = useState<Status>({
@@ -134,7 +136,17 @@ export default function Home() {
     [ready, setReady] = useState(false);
   const run = runs[selected] ?? sample,
     mismatches = run.cases.filter((c) => c.difference !== 0),
-    verified = Object.values(run.evidence).filter((e) => e.verified).length,
+    paymentCases = run.cases.filter((c) => c.method === "upi"),
+    verified = paymentCases.filter((c) => run.evidence[c.id]?.verified).length,
+    paymentsComplete =
+      paymentCases.length > 0 && verified === paymentCases.length,
+    replayComplete =
+      !!run.parentVersion &&
+      !!run.analysisAt &&
+      run.analysisMode === "server" &&
+      paymentsComplete &&
+      paymentCases.every((c) => run.evidence[c.id]?.posterAgreement === true) &&
+      mismatches.length === 0,
     checkoutReady = status.payments && status.database && status.signing;
   useEffect(() => {
     try {
@@ -200,23 +212,43 @@ export default function Home() {
   function add(next: Run) {
     setRuns((prev) => [next, ...prev]);
     setSelected(0);
-    setTab("Workspace");
+    setTab("Overview");
     setModal(null);
   }
   async function analyze() {
     setBusy("analyze");
     try {
       if (run.replay && !status.database) {
+        const cases = plan(run.poster, run.settings, run.replay);
+        setRuns((prev) =>
+          prev.map((r) =>
+            r.id === run.id && r.version === run.version
+              ? {
+                  ...r,
+                  cases,
+                  analysisAt: new Date().toISOString(),
+                  analysisMode: "local",
+                }
+              : r,
+          ),
+        );
         setNotice(
-          "Draft replay only: original purchases retained locally. Configure PostgreSQL and save the original version for server-validated replay.",
+          "Local replay complete: original purchases compared. This is a prediction, not payment evidence. Connect PostgreSQL and rerun for server-validated replay.",
         );
         return;
       }
       await saveParents(run);
       const result = await api("analyze", inputOf(run));
       setRuns((prev) =>
-        prev.map((r, i) =>
-          i === selected ? { ...r, cases: result.cases } : r,
+        prev.map((r) =>
+          r.id === run.id && r.version === run.version
+            ? {
+                ...r,
+                cases: result.cases,
+                analysisAt: result.analyzedAt,
+                analysisMode: "server",
+              }
+            : r,
         ),
       );
       setNotice(
@@ -283,7 +315,19 @@ export default function Home() {
       }));
       if (fetched.length) {
         setRuns((prev) => [
-          ...fetched,
+          ...fetched.map((f) => {
+            const local = prev.find(
+              (r) =>
+                r.id === f.id &&
+                r.version === f.version &&
+                JSON.stringify(inputOf(r)) === JSON.stringify(inputOf(f)),
+            );
+            return {
+              ...f,
+              analysisAt: local?.analysisAt,
+              analysisMode: local?.analysisMode,
+            };
+          }),
           ...prev.filter(
             (r) =>
               !fetched.some((f) => f.id === r.id && f.version === r.version),
@@ -407,11 +451,11 @@ export default function Home() {
     }
   }
   const nav = [
-    { name: "Workspace", icon: LayoutDashboard },
+    { name: "Overview", icon: LayoutDashboard },
     { name: "Investigation", icon: Sparkles },
-    { name: "Run history", icon: History },
-    { name: "Evidence", icon: ShieldCheck },
     { name: "Evaluation", icon: FlaskConical },
+    { name: "Payment evidence", icon: ShieldCheck },
+    { name: "Run history", icon: History },
   ];
   return (
     <div className="shell">
@@ -431,7 +475,7 @@ export default function Home() {
             Merchant workspace<small>Custom Razorpay Checkout</small>
           </div>
         </div>
-        <div className="navlabel">WORKSPACE</div>
+        <div className="navlabel">OFFER REVIEW</div>
         <nav>
           {nav.map((n) => (
             <button
@@ -441,7 +485,7 @@ export default function Home() {
             >
               <n.icon size={19} />
               <span>{n.name}</span>
-              {n.name === "Workspace" && <small>{runs.length}</small>}
+              {n.name === "Overview" && <small>{runs.length}</small>}
             </button>
           ))}
         </nav>
@@ -480,7 +524,7 @@ export default function Home() {
       <div className="main-shell">
         <header className="topbar">
           <div className="breadcrumb">
-            Workspace <span>/</span>
+            Offer review <span>/</span>
             <b>{tab}</b>
           </div>
           <div className="top-actions">
@@ -495,7 +539,7 @@ export default function Home() {
             )}
             <span className="environment">
               <i />
-              Test mode
+              {checkoutReady ? "Test mode connected" : "Demo environment"}
             </span>
             <button
               className="icon-button"
@@ -521,33 +565,33 @@ export default function Home() {
           </nav>
           <div className="page-heading">
             <div>
-              <p className="eyebrow">BEFORE YOU HIT SEND</p>
+              <p className="eyebrow">MERCHANT OFFER VERIFICATION</p>
               <h1>
-                {tab === "Workspace"
-                  ? "Make every offer add up."
+                {tab === "Overview"
+                  ? "Find the gap. Prove the fix."
                   : tab === "Investigation"
                     ? "Investigate the mismatch"
                     : tab === "Run history"
                       ? "Every run. Every revision."
-                      : tab === "Evidence"
+                      : tab === "Payment evidence"
                         ? "Proof, without the guesswork."
                         : "Measure what matters."}
               </h1>
               <p className="subtitle">
-                {tab === "Workspace"
-                  ? "Check the promise on your poster against the rules at checkout."
+                {tab === "Overview"
+                  ? "An explainable agent workflow for offer terms, checkout rules and verified Test Mode outcomes."
                   : tab === "Investigation"
                     ? "Trace the evidence, compare corrections, and choose the next test."
                     : tab === "Run history"
                       ? "Replay the same purchases. Keep the before and after."
-                      : tab === "Evidence"
+                      : tab === "Payment evidence"
                         ? "Predictions and observed payment outcomes stay separate."
                         : "An inspectable benchmark, including the cases that need clarification."}
               </p>
             </div>
             <button className="primary" onClick={() => setModal("new")}>
               <Plus size={18} />
-              New offer check
+              Start a review
             </button>
           </div>
           {notice && (
@@ -562,8 +606,240 @@ export default function Home() {
               </button>
             </div>
           )}
-          {tab === "Workspace" && (
+          {tab === "Overview" && (
             <>
+              <section className="review-hero">
+                <div className="review-hero-copy">
+                  <span className="review-kicker">
+                    <span className="status-dot" /> AI BUILDER DEMO · PAYMENT QA
+                  </span>
+                  <h2>Catch the checkout gap before customers do.</h2>
+                  <p>
+                    {status.extraction
+                      ? "AI reads the offer; deterministic checks find the risky edge; Razorpay Test Mode verifies the final charge."
+                      : "This demo starts with confirmed sample terms. Connect a vision model to extract real posters, then verify charges in Razorpay Test Mode."}
+                  </p>
+                  <div className="review-hero-actions">
+                    <button className="primary" onClick={() => setModal("new")}>
+                      <Plus size={17} /> Upload an offer
+                    </button>
+                    <button
+                      className="hero-link"
+                      onClick={() => setTab("Evaluation")}
+                    >
+                      View evaluation protocol <ArrowUpRight size={15} />
+                    </button>
+                  </div>
+                </div>
+                <div className="review-hero-result">
+                  <span className="result-label">
+                    CURRENT RUN ·{" "}
+                    {run.source === "sample"
+                      ? "DEMO DATA"
+                      : `VERSION ${run.version}`}
+                  </span>
+                  <strong>
+                    {mismatches.length
+                      ? `${mismatches.length} gap${mismatches.length === 1 ? "" : "s"} found`
+                      : "No predicted gaps"}
+                  </strong>
+                  <span>
+                    {verified} of{" "}
+                    {run.cases.filter((c) => c.method === "upi").length} UPI
+                    payments verified
+                  </span>
+                  <div className="hero-progress">
+                    <i
+                      style={{
+                        width: `${paymentCases.length ? (verified / paymentCases.length) * 100 : 0}%`,
+                      }}
+                    />
+                  </div>
+                  <small>
+                    {run.source === "sample"
+                      ? "Illustrative data · no payment was made"
+                      : "Only server-verified captured payments count"}
+                  </small>
+                </div>
+              </section>
+              <section
+                className="review-steps"
+                aria-label="Offer verification workflow"
+              >
+                <div className="review-steps-head">
+                  <div>
+                    <span className="overline">THE WORKFLOW</span>
+                    <h2>From offer promise to verified outcome</h2>
+                  </div>
+                  <span className="tag neutral">
+                    Human approval before changes
+                  </span>
+                </div>
+                <div className="review-step-grid">
+                  {[
+                    {
+                      title: "Read & confirm",
+                      detail:
+                        "Extract terms with source quotes. Hold unclear or unsupported conditions.",
+                      done: run.source !== "sample",
+                      active: run.source === "sample",
+                      icon: <FileImage size={18} />,
+                    },
+                    {
+                      title: "Investigate",
+                      detail:
+                        "Plan threshold boundaries and compare predicted charges.",
+                      done: !!run.analysisAt,
+                      active: run.source !== "sample" && !run.analysisAt,
+                      icon: <Sparkles size={18} />,
+                    },
+                    {
+                      title: "Verify in Test Mode",
+                      detail:
+                        "Merchant completes checkout; server checks the captured payment.",
+                      done: paymentsComplete,
+                      active: !!run.analysisAt && !paymentsComplete,
+                      icon: <CreditCard size={18} />,
+                    },
+                    {
+                      title: "Approve & replay",
+                      detail:
+                        "Review a proposed rule, approve it, then repeat the same carts.",
+                      done: replayComplete,
+                      active:
+                        !replayComplete &&
+                        (verified > 0 || !!run.parentVersion),
+                      icon: <RefreshCw size={18} />,
+                    },
+                  ].map((step, i) => (
+                    <div
+                      className={`review-step ${step.done ? "done" : ""} ${step.active ? "active" : ""}`}
+                      key={step.title}
+                    >
+                      <div className="review-step-top">
+                        <span className="review-step-icon">{step.icon}</span>
+                        <span className="review-step-number">0{i + 1}</span>
+                      </div>
+                      <strong>{step.title}</strong>
+                      <p>{step.detail}</p>
+                      <span className="review-step-state">
+                        {step.done
+                          ? "Complete"
+                          : step.active
+                            ? "Next step"
+                            : "Queued"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div className="review-step-actions">
+                  {!run.analysisAt && (
+                    <button
+                      className="secondary"
+                      onClick={analyze}
+                      disabled={!!busy}
+                    >
+                      {busy === "analyze"
+                        ? "Investigating…"
+                        : run.source === "sample"
+                          ? "Investigate sample"
+                          : "Run investigation"}
+                      <ArrowUpRight size={15} />
+                    </button>
+                  )}
+                  {run.analysisAt && !paymentsComplete && (
+                    <>
+                      <button
+                        className="secondary"
+                        onClick={() => setTab("Investigation")}
+                      >
+                        Review findings
+                        <ArrowUpRight size={15} />
+                      </button>
+                      <button
+                        className="secondary"
+                        onClick={() => {
+                          if (!checkoutReady) {
+                            setModal("settings");
+                            return;
+                          }
+                          const c =
+                            run.cases.find(
+                              (c) =>
+                                c.method === "upi" &&
+                                c.difference !== 0 &&
+                                !run.evidence[c.id]?.verified,
+                            ) ??
+                            paymentCases.find(
+                              (c) => !run.evidence[c.id]?.verified,
+                            );
+                          if (c) {
+                            setDetail(c);
+                            setModal("evidence");
+                          }
+                        }}
+                      >
+                        {checkoutReady
+                          ? "Start Test Mode check"
+                          : "Connect Test Mode"}
+                        <CreditCard size={15} />
+                      </button>
+                    </>
+                  )}
+                  {run.analysisAt && mismatches.length > 0 && (
+                    <button
+                      className="secondary"
+                      onClick={() => setModal("repair")}
+                    >
+                      Review proposed correction
+                      <ArrowUpRight size={15} />
+                    </button>
+                  )}
+                  {run.analysisMode === "local" && (
+                    <span>
+                      Local prediction replay; server validation is pending.
+                    </span>
+                  )}
+                  <span>
+                    <LockKeyhole size={14} /> Rule changes and payment actions
+                    stay merchant-gated.
+                  </span>
+                </div>
+              </section>
+              <section
+                className="signal-strip"
+                aria-label="Reviewer signals demonstrated in this prototype"
+              >
+                <div className="signal-strip-heading">
+                  <span className="overline">PUBLIC BUILDER SIGNALS</span>
+                  <small>
+                    Evidence shown here is prototype-specific; this is not an
+                    official Razorpay scorecard.
+                  </small>
+                </div>
+                <div>
+                  <span>01</span>
+                  <strong>Problem taste</strong>
+                  <p>One costly, reproducible offer mismatch.</p>
+                </div>
+                <div>
+                  <span>02</span>
+                  <strong>Build quality</strong>
+                  <p>Paise boundaries, immutable versions, safe retries.</p>
+                </div>
+                <div>
+                  <span>03</span>
+                  <strong>AI judgment</strong>
+                  <p>AI reads terms; code owns money math and gates.</p>
+                </div>
+                <div>
+                  <span>04</span>
+                  <strong>Failure recovery</strong>
+                  <p>
+                    Stored attempts can recover after a lost checkout callback.
+                  </p>
+                </div>
+              </section>
               <div className="overview-grid">
                 <Metric
                   label="PURCHASES PLANNED"
@@ -620,22 +896,40 @@ export default function Home() {
                   </div>
                 </div>
                 <div className="steps">
-                  <span className="complete">
+                  <span
+                    className={run.source !== "sample" ? "complete" : "current"}
+                  >
                     <Check size={16} />
                     Confirm terms
                   </span>
                   <i />
-                  <span className="current">
+                  <span className={run.analysisAt ? "complete" : "current"}>
                     <FlaskConical size={16} />
                     Compare & test
                   </span>
                   <i />
-                  <span>
+                  <span
+                    className={
+                      paymentsComplete
+                        ? "complete"
+                        : run.analysisAt
+                          ? "current"
+                          : ""
+                    }
+                  >
                     <ShieldCheck size={16} />
                     Verify evidence
                   </span>
                   <i />
-                  <span>
+                  <span
+                    className={
+                      replayComplete
+                        ? "complete"
+                        : verified || run.parentVersion
+                          ? "current"
+                          : ""
+                    }
+                  >
                     <RefreshCw size={16} />
                     Repair & replay
                   </span>
@@ -844,7 +1138,7 @@ export default function Home() {
                   </span>
                   <button
                     className="text-button"
-                    onClick={() => setTab("Evidence")}
+                    onClick={() => setTab("Payment evidence")}
                   >
                     Inspect evidence
                     <ArrowUpRight size={15} />
@@ -926,7 +1220,7 @@ export default function Home() {
                   key={`${r.id}-${r.version}-${i}`}
                   onClick={() => {
                     setSelected(i);
-                    setTab("Workspace");
+                    setTab("Overview");
                   }}
                 >
                   <History size={23} />
@@ -950,7 +1244,7 @@ export default function Home() {
               ))}
             </section>
           )}
-          {tab === "Evidence" && (
+          {tab === "Payment evidence" && (
             <>
               <div className="evidence-intro">
                 <ShieldCheck size={32} />
