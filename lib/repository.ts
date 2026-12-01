@@ -1,3 +1,5 @@
+import { runSchema, type RunInput } from "./contracts";
+import { validateReplay } from "./replay";
 import { neon } from "@neondatabase/serverless";
 import { config, ApiError } from "./server";
 export function database() {
@@ -9,10 +11,8 @@ export function database() {
     );
   return neon(url);
 }
-export async function saveRun(
-  merchant: string,
-  run: { id: string; version: number; [key: string]: unknown },
-) {
+export async function saveRun(merchant: string, run: RunInput) {
+  await authoritativeReplay(merchant, run);
   const sql = database();
   await sql`INSERT INTO offer_runs (merchant_id,id,version,snapshot) VALUES (${merchant},${run.id},${run.version},${JSON.stringify(run)}::jsonb) ON CONFLICT DO NOTHING`;
   const rows =
@@ -25,4 +25,24 @@ export async function saveRun(
       409,
       "This version already exists with different terms. Create a new run.",
     );
+}
+
+export async function authoritativeReplay(merchant: string, run: RunInput) {
+  if (!run.replay) return undefined;
+  const sql = database();
+  const rows =
+    await sql`SELECT snapshot FROM offer_runs WHERE merchant_id=${merchant} AND id=${run.id} AND version=${run.parentVersion}`;
+  if (!rows.length)
+    throw new ApiError(
+      409,
+      "Save the original version before replaying it on the server.",
+    );
+  try {
+    return validateReplay(run, runSchema.parse(rows[0].snapshot));
+  } catch (error) {
+    throw new ApiError(
+      400,
+      error instanceof Error ? error.message : "Invalid replay.",
+    );
+  }
 }

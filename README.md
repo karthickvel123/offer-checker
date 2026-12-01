@@ -103,3 +103,14 @@ One flat instant discount, UPI, INR, custom Razorpay Checkout. Card tests are pr
 The system compares merchant-entered settings; it does not claim to have fetched or changed Dashboard rules. An associated offer ID does not establish causation. Offer attribution deliberately remains unresolved.
 
 Extraction currently executes in a server request, and verification retries are merchant-triggered. An unattended durable worker queue is not yet implemented. Real database behavior, offer eligibility, capture responses, model quality and before/after merchant validation remain the next integration milestones.
+
+
+### Review fixes (December 2026)
+
+AI runs require typed extraction metadata. Unsupported conditions remain blocked; supported ambiguities require a recorded merchant clarification and corrected terms. This is an auditable human confirmation, not cryptographic proof of model output.
+
+Server replays require an earlier saved version owned by the current merchant. The server loads that immutable snapshot and validates the complete original purchase list and unchanged source interpretation. Browser-only replays remain draft predictions until PostgreSQL is configured and their parent versions are saved.
+
+Saved checkout order IDs restore the retry action through **Load saved runs**, even after a lost callback or browser restart. Retry fetches the order and its payments directly from Razorpay using server credentials and the stored merchant-owned context. The signed callback verification path remains in place. Recovery does not create or capture payments. See [Razorpay's order payment API](https://github.com/razorpay/razorpay-node/blob/master/documents/order.md#fetch-payments-for-an-order).
+
+Evidence selection uses checkout creation time first, then provider payment creation time; rechecking an older attempt cannot replace the newest checkout. All payment records remain stored. The automated regression suite covers these policies with mocked provider calls; live Razorpay/PostgreSQL and browser verification remain outstanding.

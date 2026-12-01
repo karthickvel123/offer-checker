@@ -7,7 +7,7 @@ import {
   razorpay,
   sign,
 } from "@/lib/server";
-import { database, saveRun } from "@/lib/repository";
+import { database, saveRun, authoritativeReplay } from "@/lib/repository";
 import { runSchema } from "@/lib/contracts";
 import { plan } from "@/lib/offer-engine";
 import { z } from "zod";
@@ -25,7 +25,7 @@ export async function POST(req: Request) {
     const testCase = plan(
       input.run.poster,
       input.run.settings,
-      input.run.replay,
+      await authoritativeReplay(merchant, input.run),
     ).find((c) => c.id === input.caseId);
     if (!testCase || testCase.method !== "upi")
       throw new ApiError(

@@ -121,6 +121,7 @@ export function plan(
 export type Payment = {
   id: string;
   order_id: string;
+  created_at?: number;
   amount: number;
   currency: string;
   method: string;
@@ -155,6 +156,7 @@ export function assessEvidence(p: Payment, o: Order, c: Case, offerId: string) {
     linkage && currency && method && captured && !adjusted && reconciled;
   return {
     paymentId: p.id,
+    paymentCreatedAt: p.created_at ?? 0,
     orderId: o.id,
     checkedAt: new Date().toISOString(),
     captured,

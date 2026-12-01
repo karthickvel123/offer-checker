@@ -76,3 +76,13 @@ if (!status.database)
 console.log(
   "API smoke checks passed: page, boundary analysis, invalid money, confirmation, origin checks, and explicit missing-configuration states.",
 );
+
+for (const change of [{source:"ai"},{version:2,parentVersion:1,replay:[]},{version:2,replay:[{id:"x",amount:99900,method:"upi",reason:"edited"}]}]) {
+  for (const path of ["/api/analyze", "/api/runs", "/api/checkout"]) {
+    const invalid = {...run,...change};
+    assert.equal((await post(path,path.endsWith("checkout")?{run:invalid,caseId:"x",offerId:"offer_Test"}:invalid)).status,400);
+  }
+}
+if (!status.database) assert.equal((await post("/api/reconcile",{orderId:"order_Test"})).status,503);
+assert.equal((await post("/api/reconcile",{orderId:"bad"})).status,400);
+console.log("Regression HTTP checks passed: all three run entry points reject invalid AI/replay requests; recovery fails closed without configuration.");

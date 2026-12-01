@@ -34,6 +34,8 @@ import {
   type Case,
   type Purchase,
 } from "@/lib/offer-engine";
+import { latestEvidence } from "@/lib/evidence-selection";
+import { runSchema } from "@/lib/contracts";
 import type { RunInput } from "@/lib/contracts";
 type Evidence = {
   verified: boolean;
@@ -49,6 +51,7 @@ type Run = RunInput & {
   createdAt: string;
   evidence: Record<string, Evidence>;
   cloud?: boolean;
+  attempts?: Record<string, string>;
 };
 type Status = {
   authenticated?: boolean;
@@ -80,6 +83,8 @@ const inputOf = (r: Run): RunInput => ({
   source: r.source,
   ...(r.sourceImageKey ? { sourceImageKey: r.sourceImageKey } : {}),
   ...(r.interpretation ? { interpretation: r.interpretation } : {}),
+  ...(r.clarification ? { clarification: r.clarification } : {}),
+  ...(r.parentVersion ? { parentVersion: r.parentVersion } : {}),
   version: r.version,
   confirmed: true,
   ...(r.replay ? { replay: r.replay } : {}),
@@ -124,8 +129,7 @@ export default function Home() {
     [busy, setBusy] = useState(""),
     [detail, setDetail] = useState<Case | null>(null),
     [offerId, setOfferId] = useState(""),
-    [ready, setReady] = useState(false),
-    [pending, setPending] = useState<Record<string, any>>({});
+    [ready, setReady] = useState(false);
   const run = runs[selected] ?? sample,
     mismatches = run.cases.filter((c) => c.difference !== 0),
     verified = Object.values(run.evidence).filter((e) => e.verified).length,
@@ -200,6 +204,13 @@ export default function Home() {
   async function analyze() {
     setBusy("analyze");
     try {
+      if (run.replay && !status.database) {
+        setNotice(
+          "Draft replay only: original purchases retained locally. Configure PostgreSQL and save the original version for server-validated replay.",
+        );
+        return;
+      }
+      await saveParents(run);
       const result = await api("analyze", inputOf(run));
       setRuns((prev) =>
         prev.map((r, i) =>
@@ -215,9 +226,23 @@ export default function Home() {
       setBusy("");
     }
   }
+  async function saveParents(target: Run, visited = new Set<number>()) {
+    if (!target.parentVersion) return;
+    if (visited.has(target.version) || target.parentVersion >= target.version)
+      throw new Error("Invalid replay history.");
+    visited.add(target.version);
+    const parent = runs.find(
+      (r) => r.id === target.id && r.version === target.parentVersion,
+    );
+    if (!parent)
+      throw new Error("Load the original saved version before replaying.");
+    await saveParents(parent, visited);
+    await api("runs", inputOf(parent));
+  }
   async function save() {
     setBusy("save");
     try {
+      await saveParents(run);
       await api("runs", inputOf(run));
       setRuns((prev) =>
         prev.map((r, i) => (i === selected ? { ...r, cloud: true } : r)),
@@ -238,13 +263,20 @@ export default function Home() {
         cases: plan(r.snapshot.poster, r.snapshot.settings, r.snapshot.replay),
         createdAt: r.created_at,
         cloud: true,
-        evidence: Object.fromEntries(
-          data.evidence
+        attempts: Object.fromEntries(
+          [...data.attempts]
+            .reverse()
             .filter(
-              (e: any) =>
-                e.run_id === r.snapshot.id && e.version === r.snapshot.version,
+              (a: any) =>
+                a.run_id === r.snapshot.id && a.version === r.snapshot.version,
             )
-            .map((e: any) => [e.case_id, e.evidence]),
+            .map((a: any) => [a.case_id, a.order_id]),
+        ),
+        evidence: latestEvidence<Evidence>(
+          data.evidence.filter(
+            (e: any) =>
+              e.run_id === r.snapshot.id && e.version === r.snapshot.version,
+          ),
         ),
       }));
       if (fetched.length) {
@@ -268,7 +300,9 @@ export default function Home() {
     const evidence = await api("verify", payload);
     setRuns((prev) =>
       prev.map((r) =>
-        r.id === id && r.version === version
+        r.id === id &&
+        r.version === version &&
+        (!r.attempts?.[c.id] || r.attempts[c.id] === payload.razorpay_order_id)
           ? { ...r, evidence: { ...r.evidence, [c.id]: evidence }, cloud: true }
           : r,
       ),
@@ -296,6 +330,7 @@ export default function Home() {
             reject(new Error("Could not load Razorpay Checkout."));
           document.body.appendChild(script);
         });
+      await saveParents(run);
       const result = await api("checkout", {
         run: inputOf(run),
         caseId: c.id,
@@ -303,6 +338,17 @@ export default function Home() {
       });
       const id = run.id,
         version = run.version;
+      setRuns((prev) =>
+        prev.map((r) =>
+          r.id === id && r.version === version
+            ? {
+                ...r,
+                cloud: true,
+                attempts: { ...r.attempts, [c.id]: result.orderId },
+              }
+            : r,
+        ),
+      );
       const payment = new (window as any).Razorpay({
         key: result.key,
         order_id: result.orderId,
@@ -313,10 +359,6 @@ export default function Home() {
         theme: { color: "#235b49" },
         handler: async (response: any) => {
           const payload = { ...response, token: result.token };
-          setPending((prev) => ({
-            ...prev,
-            [`${id}:${version}:${c.id}`]: payload,
-          }));
           try {
             await verify(c, payload, id, version);
           } catch (e) {
@@ -345,12 +387,17 @@ export default function Home() {
   async function retry(c: Case) {
     setBusy(c.id);
     try {
-      await verify(
-        c,
-        pending[`${run.id}:${run.version}:${c.id}`],
-        run.id,
-        run.version,
+      const evidence = await api("reconcile", {
+        orderId: run.attempts?.[c.id],
+      });
+      setRuns((prev) =>
+        prev.map((r) =>
+          r.id === run.id && r.version === run.version
+            ? { ...r, evidence: { ...r.evidence, [c.id]: evidence } }
+            : r,
+        ),
       );
+      setNotice(evidence.explanation);
     } catch (e) {
       setNotice((e as Error).message);
     } finally {
@@ -1142,6 +1189,7 @@ export default function Home() {
                     ...inputOf(run),
                     settings,
                     version,
+                    parentVersion: run.version,
                     replay: purchases,
                     cases: plan(run.poster, settings, purchases),
                     createdAt: new Date().toISOString(),
@@ -1230,7 +1278,7 @@ export default function Home() {
                       : "Configure checkout"}
                   </button>
                 )}
-                {pending[`${run.id}:${run.version}:${detail.id}`] && (
+                {run.attempts?.[detail.id] && (
                   <button
                     className="secondary full"
                     disabled={!!busy}
@@ -1376,7 +1424,7 @@ function NewCheck({
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [extraction, setExtraction] = useState<any>(null),
-    [resolved, setResolved] = useState(false);
+    [resolved, setResolved] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   function read(file?: File) {
     if (!file) return;
@@ -1393,7 +1441,7 @@ function NewCheck({
       setFileName(file.name);
       setExtraction(null);
       setConfirmed(false);
-      setResolved(false);
+      setResolved("");
       setSourceText("");
       setError("");
     };
@@ -1407,7 +1455,7 @@ function NewCheck({
       setExtraction(data);
       setSourceText(data.sourceText);
       setConfirmed(false);
-      setResolved(false);
+      setResolved("");
       if (
         data.discount !== null &&
         data.minimum !== null &&
@@ -1437,7 +1485,7 @@ function NewCheck({
         throw new Error(
           "This offer has unsupported conditions and remains held for clarification.",
         );
-      if (extraction?.needsClarification && !resolved)
+      if (extraction?.needsClarification && resolved.trim().length < 10)
         throw new Error("Resolve the clarification questions first.");
       setBusy(true);
       const uploaded = image ? await api("posters", { image }) : null;
@@ -1450,9 +1498,11 @@ function NewCheck({
         source: extraction ? "ai" : "manual",
         ...(uploaded ? { sourceImageKey: uploaded.key } : {}),
         ...(extraction ? { interpretation: extraction } : {}),
+        ...(resolved.trim() ? { clarification: resolved.trim() } : {}),
         version: 1,
         confirmed: true,
       };
+      runSchema.parse(input);
       onCreate({
         ...input,
         cases: plan(poster, settings),
@@ -1564,13 +1614,12 @@ function NewCheck({
               ) : (
                 extraction.needsClarification && (
                   <label className="check-field">
-                    <input
-                      type="checkbox"
-                      checked={resolved}
-                      onChange={(e) => setResolved(e.target.checked)}
+                    Merchant clarification (required; at least 10 characters)
+                    <textarea
+                      value={resolved}
+                      onChange={(e) => setResolved(e.target.value)}
+                      placeholder="Record the merchant's answers and correct the terms below."
                     />
-                    I resolved these questions with the merchant and corrected
-                    the fields.
                   </label>
                 )
               )}

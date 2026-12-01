@@ -9,6 +9,22 @@ export const ruleSchema = z
   })
   .strict()
   .refine((r) => r.discount <= r.minimum, "Discount exceeds minimum");
+export const extractionSchema = z.object({
+  sourceText: z.string(),
+  discount: z.number().int().nullable(),
+  minimum: z.number().int().nullable(),
+  inclusive: z.boolean().nullable(),
+  paymentMethod: z.enum(["upi", "unknown", "unsupported"]),
+  currency: z.enum(["INR", "unknown", "unsupported"]),
+  evidence: z.array(z.object({ field: z.string(), quote: z.string() })),
+  questions: z.array(z.string()),
+  unsupportedTerms: z.array(z.string()),
+});
+export const interpretationSchema = extractionSchema
+  .extend({
+    needsClarification: z.boolean(),
+  })
+  .passthrough();
 export const runSchema = z
   .object({
     id: z.string().uuid(),
@@ -18,7 +34,9 @@ export const runSchema = z
     sourceText: z.string().max(12000),
     source: z.enum(["sample", "manual", "ai"]),
     sourceImageKey: z.string().max(150).optional(),
-    interpretation: z.record(z.unknown()).optional(),
+    interpretation: interpretationSchema.optional(),
+    clarification: z.string().trim().min(10).max(4000).optional(),
+    parentVersion: z.number().int().positive().optional(),
     version: z.number().int().positive(),
     confirmed: z.literal(true),
     replay: z
@@ -32,22 +50,43 @@ export const runSchema = z
           })
           .strict(),
       )
+      .min(1)
       .max(20)
       .optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((run, ctx) => {
+    const reject = (message: string) =>
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message });
+    if (run.source === "ai") {
+      const i = run.interpretation;
+      if (!i) return reject("AI runs require extraction metadata.");
+      if (
+        i.unsupportedTerms.length ||
+        i.paymentMethod === "unsupported" ||
+        i.currency === "unsupported"
+      )
+        reject("Unsupported offer conditions cannot be confirmed.");
+      const ambiguous =
+        i.needsClarification ||
+        i.questions.length > 0 ||
+        i.discount === null ||
+        i.minimum === null ||
+        i.inclusive === null ||
+        i.paymentMethod === "unknown" ||
+        i.currency === "unknown";
+      if (ambiguous && !run.clarification)
+        reject("Record the merchant clarification before proceeding.");
+    }
+    if (run.replay) {
+      if (!run.parentVersion || run.parentVersion >= run.version)
+        reject("Replay requires an earlier saved version.");
+      if (new Set(run.replay.map((p) => p.id)).size !== run.replay.length)
+        reject("Replay purchase IDs must be unique.");
+    } else if (run.parentVersion || run.version !== 1)
+      reject("Later versions must replay an earlier saved version.");
+  });
 export type RunInput = z.infer<typeof runSchema>;
-export const extractionSchema = z.object({
-  sourceText: z.string(),
-  discount: z.number().int().nullable(),
-  minimum: z.number().int().nullable(),
-  inclusive: z.boolean().nullable(),
-  paymentMethod: z.enum(["upi", "unknown", "unsupported"]),
-  currency: z.enum(["INR", "unknown", "unsupported"]),
-  evidence: z.array(z.object({ field: z.string(), quote: z.string() })),
-  questions: z.array(z.string()),
-  unsupportedTerms: z.array(z.string()),
-});
 export const extractionJsonSchema = {
   type: "object",
   additionalProperties: false,
