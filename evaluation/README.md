@@ -17,3 +17,6 @@ node scripts/evaluate.mjs evaluation/predictions.json
 Missing predictions count as missing and cannot receive credit. The report gives whole-poster matches, field errors, false passes among mismatches, correct matches and clarification holds with explicit denominators. Inspect every disagreement. This script scores supplied predictions; it does not call a model or claim those predictions were produced by one.
 
 Before adding merchant material, obtain permission, remove personal and payment information, and record permission outside the public repository.
+
+
+The in-app Evaluation page now executes this workflow against the 14 synthetic fixtures using the existing authenticated extraction endpoint. Configure server-side AI credentials, choose **Run extraction benchmark**, inspect every row, and export the report before leaving. The report can be passed directly to the scoring CLI above. Cancelled and failed calls receive no credit. Synthetic fixtures are a development set; do not describe them as held-out merchant validation. Ground-truth decisions are not part of model requests.

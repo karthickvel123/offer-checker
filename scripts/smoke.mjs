@@ -86,3 +86,12 @@ for (const change of [{source:"ai"},{version:2,parentVersion:1,replay:[]},{versi
 if (!status.database) assert.equal((await post("/api/reconcile",{orderId:"order_Test"})).status,503);
 assert.equal((await post("/api/reconcile",{orderId:"bad"})).status,400);
 console.log("Regression HTTP checks passed: all three run entry points reject invalid AI/replay requests; recovery fails closed without configuration.");
+
+assert.equal(analysis.investigation.mode,"deterministic");
+assert.equal(analysis.investigation.hypotheses.find(h=>h.field==="inclusive").remaining,0);
+assert.ok(analysis.investigation.proposal.corrected.every(c=>c.difference===0));
+assert.equal(analysis.investigation.priority[0].amount,99900);
+const image=await fetch(base+"/benchmark/S01.png");
+assert.equal(image.status,200);
+assert.match(image.headers.get("content-type"),/image\/png/);
+console.log("Investigation API and published benchmark fixture checks passed.");

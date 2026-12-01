@@ -36,6 +36,8 @@ import {
 } from "@/lib/offer-engine";
 import { latestEvidence } from "@/lib/evidence-selection";
 import { runSchema } from "@/lib/contracts";
+import { Investigation } from "@/app/components/investigation";
+import { Benchmark } from "@/app/components/benchmark";
 import type { RunInput } from "@/lib/contracts";
 type Evidence = {
   verified: boolean;
@@ -406,6 +408,7 @@ export default function Home() {
   }
   const nav = [
     { name: "Workspace", icon: LayoutDashboard },
+    { name: "Investigation", icon: Sparkles },
     { name: "Run history", icon: History },
     { name: "Evidence", icon: ShieldCheck },
     { name: "Evaluation", icon: FlaskConical },
@@ -522,20 +525,24 @@ export default function Home() {
               <h1>
                 {tab === "Workspace"
                   ? "Make every offer add up."
-                  : tab === "Run history"
-                    ? "Every run. Every revision."
-                    : tab === "Evidence"
-                      ? "Proof, without the guesswork."
-                      : "Measure what matters."}
+                  : tab === "Investigation"
+                    ? "Investigate the mismatch"
+                    : tab === "Run history"
+                      ? "Every run. Every revision."
+                      : tab === "Evidence"
+                        ? "Proof, without the guesswork."
+                        : "Measure what matters."}
               </h1>
               <p className="subtitle">
                 {tab === "Workspace"
                   ? "Check the promise on your poster against the rules at checkout."
-                  : tab === "Run history"
-                    ? "Replay the same purchases. Keep the before and after."
-                    : tab === "Evidence"
-                      ? "Predictions and observed payment outcomes stay separate."
-                      : "An inspectable benchmark, including the cases that need clarification."}
+                  : tab === "Investigation"
+                    ? "Trace the evidence, compare corrections, and choose the next test."
+                    : tab === "Run history"
+                      ? "Replay the same purchases. Keep the before and after."
+                      : tab === "Evidence"
+                        ? "Predictions and observed payment outcomes stay separate."
+                        : "An inspectable benchmark, including the cases that need clarification."}
               </p>
             </div>
             <button className="primary" onClick={() => setModal("new")}>
@@ -886,6 +893,19 @@ export default function Home() {
               </div>
             </>
           )}
+          {tab === "Investigation" && (
+            <Investigation
+              key={`${run.id}:${run.version}`}
+              run={run}
+              ready={checkoutReady}
+              onRepair={() => setModal("repair")}
+              onConnections={() => setModal("settings")}
+              onCase={(c) => {
+                setDetail(c);
+                setModal("evidence");
+              }}
+            />
+          )}
           {tab === "Run history" && (
             <section className="panel">
               <div className="section-bar">
@@ -989,6 +1009,10 @@ export default function Home() {
           )}
           {tab === "Evaluation" && (
             <>
+              <Benchmark
+                ready={status.extraction}
+                onConnections={() => setModal("settings")}
+              />
               <div className="evaluation-hero">
                 <div>
                   <span className="eyebrow">HONEST BY DESIGN</span>

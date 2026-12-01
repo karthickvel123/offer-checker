@@ -1666,3 +1666,25 @@ td small {
     transition: none !important;
   }
 }
+
+/* Investigation and reproducible evaluation workspaces. */
+.agent-lab { display: grid; gap: 24px; }
+.lab-panel { padding: 28px; margin-bottom: 24px; }
+.lab-panel > .primary, .lab-panel > .secondary { margin: 16px 0; }
+.lab-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin:24px 0; }
+.lab-metrics > div { border:1px solid var(--line); border-radius:16px; padding:22px; background:#fff; display:grid; gap:8px; }
+.lab-metrics strong { font-size:30px; font-family:Manrope,sans-serif; }
+.lab-metrics span { color:#5f7165; font-size:13px; }
+.agent-trace { list-style:none; padding:0; margin:20px 0 0; }
+.agent-trace li { display:flex; gap:18px; padding:18px 0; border-bottom:1px solid var(--line); }
+.agent-trace li > span { border-radius:50%; background:#e9f0df; min-width:32px; height:32px; display:grid; place-items:center; }
+.agent-trace strong { text-transform:capitalize; }
+.agent-trace p { color:#5f7165; margin-top:6px; line-height:1.6; }
+.lab-table-wrap { overflow-x:auto; margin:20px 0; }
+.lab-table { width:100%; border-collapse:collapse; text-align:left; font-size:14px; }
+.lab-table th,.lab-table td { padding:14px 12px; border-bottom:1px solid var(--line); min-width:100px; }
+.lab-table th { background:#f0f4ea; font-weight:600; }
+.lab-table a { text-decoration:underline; }
+.demo-tabs { display:flex; gap:10px; flex-wrap:wrap; margin:22px 0; }
+.demo-explanation { font-size:18px; line-height:1.7; margin-bottom:18px; }
+@media(max-width:650px){.lab-metrics{grid-template-columns:1fr}.lab-panel{padding:18px}.lab-panel .section-bar{align-items:flex-start;flex-direction:column;gap:16px}.lab-panel .evidence-row{flex-wrap:wrap;gap:14px}}

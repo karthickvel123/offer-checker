@@ -114,3 +114,12 @@ Server replays require an earlier saved version owned by the current merchant. T
 Saved checkout order IDs restore the retry action through **Load saved runs**, even after a lost callback or browser restart. Retry fetches the order and its payments directly from Razorpay using server credentials and the stored merchant-owned context. The signed callback verification path remains in place. Recovery does not create or capture payments. See [Razorpay's order payment API](https://github.com/razorpay/razorpay-node/blob/master/documents/order.md#fetch-payments-for-an-order).
 
 Evidence selection uses checkout creation time first, then provider payment creation time; rechecking an older attempt cannot replace the newest checkout. All payment records remain stored. The automated regression suite covers these policies with mocked provider calls; live Razorpay/PostgreSQL and browser verification remain outstanding.
+
+
+### Investigation and benchmark workspace
+
+Open **Investigation** for the selected run's deterministic tool trace, single-field counterfactuals, combined correction proposal, prioritized purchase checks, and exportable investigation report. The four-step presentation walkthrough uses actual run terms and evidence; it never manufactures a captured payment. AI extraction remains separate from deterministic charge calculation. The app proposes changes; it does not modify merchant offers automatically.
+
+Open **Evaluation** to run all 14 frozen synthetic PNG fixtures through the configured extraction endpoint. It checks image hashes, sends only each image to the extractor, derives decisions from the returned terms and declared checkout settings, and reports exact matches, false approvals, clarification holds, missing outputs and disagreements. Runs are sequential and cancellable; export preserves raw provider outputs and failures. This uses the configured model and can incur API charges. No model calls run on page load. Six permissioned held-out merchant posters and live Test Mode evidence remain required for a full evaluation.
+
+Rescore the exported report with `node scripts/evaluate.mjs path/to/offer-extraction-benchmark.json`. Without a report, the CLI returns `not_run`.
