@@ -453,7 +453,7 @@ export default function Home() {
   const nav = [
     { name: "Overview", icon: LayoutDashboard },
     { name: "Investigation", icon: Sparkles },
-    { name: "Evaluation", icon: FlaskConical },
+    { name: "Quality checks", icon: FlaskConical },
     { name: "Payment evidence", icon: ShieldCheck },
     { name: "Run history", icon: History },
   ];
@@ -492,13 +492,13 @@ export default function Home() {
         <div className="sidebar-bottom">
           <div className="test-callout">
             <FlaskConical size={23} />
-            <strong>A safe place to test.</strong>
+            <strong>Payment verification</strong>
             <p>
               Razorpay Test Mode only.
               <br />
               No real money moves.
             </p>
-            <small>TEST ENVIRONMENT</small>
+            <small>RAZORPAY TEST MODE</small>
           </div>
           <button className="navitem" onClick={() => setModal("settings")}>
             <Settings2 size={19} />
@@ -514,9 +514,9 @@ export default function Home() {
             <span>Integration guide</span>
           </a>
           <div className="profile">
-            <span>KV</span>
+            <span>OC</span>
             <div>
-              Builder workspace<small>AI Offer Checker · v0.1</small>
+              Merchant account<small>Offer Checker</small>
             </div>
           </div>
         </div>
@@ -539,7 +539,7 @@ export default function Home() {
             )}
             <span className="environment">
               <i />
-              {checkoutReady ? "Test mode connected" : "Demo environment"}
+              {checkoutReady ? "Test mode connected" : "Setup required"}
             </span>
             <button
               className="icon-button"
@@ -548,7 +548,7 @@ export default function Home() {
             >
               <Settings2 size={18} />
             </button>
-            <span className="avatar">KV</span>
+            <span className="avatar">OC</span>
           </div>
         </header>
         <main>
@@ -568,18 +568,18 @@ export default function Home() {
               <p className="eyebrow">MERCHANT OFFER VERIFICATION</p>
               <h1>
                 {tab === "Overview"
-                  ? "Find the gap. Prove the fix."
+                  ? "Offer overview"
                   : tab === "Investigation"
                     ? "Investigate the mismatch"
                     : tab === "Run history"
-                      ? "Every run. Every revision."
+                      ? "Review history"
                       : tab === "Payment evidence"
-                        ? "Proof, without the guesswork."
-                        : "Measure what matters."}
+                        ? "Payment evidence"
+                        : "Extraction quality"}
               </h1>
               <p className="subtitle">
                 {tab === "Overview"
-                  ? "An explainable agent workflow for offer terms, checkout rules and verified Test Mode outcomes."
+                  ? "Review advertised terms, check purchase thresholds, and verify payment outcomes."
                   : tab === "Investigation"
                     ? "Trace the evidence, compare corrections, and choose the next test."
                     : tab === "Run history"
@@ -611,13 +611,13 @@ export default function Home() {
               <section className="review-hero">
                 <div className="review-hero-copy">
                   <span className="review-kicker">
-                    <span className="status-dot" /> AI BUILDER DEMO · PAYMENT QA
+                    <span className="status-dot" /> OFFER VALIDATION
                   </span>
                   <h2>Catch the checkout gap before customers do.</h2>
                   <p>
                     {status.extraction
-                      ? "AI reads the offer; deterministic checks find the risky edge; Razorpay Test Mode verifies the final charge."
-                      : "This demo starts with confirmed sample terms. Connect a vision model to extract real posters, then verify charges in Razorpay Test Mode."}
+                      ? "Extract the terms from your poster, find differences at checkout, and keep the evidence behind every result."
+                      : "Upload an offer or enter its terms to start a review. Connect your services to enable extraction and payment verification."}
                   </p>
                   <div className="review-hero-actions">
                     <button className="primary" onClick={() => setModal("new")}>
@@ -625,9 +625,9 @@ export default function Home() {
                     </button>
                     <button
                       className="hero-link"
-                      onClick={() => setTab("Evaluation")}
+                      onClick={() => setTab("Payment evidence")}
                     >
-                      View evaluation protocol <ArrowUpRight size={15} />
+                      View payment evidence
                     </button>
                   </div>
                 </div>
@@ -635,7 +635,7 @@ export default function Home() {
                   <span className="result-label">
                     CURRENT RUN ·{" "}
                     {run.source === "sample"
-                      ? "DEMO DATA"
+                      ? "EXAMPLE OFFER"
                       : `VERSION ${run.version}`}
                   </span>
                   <strong>
@@ -657,7 +657,7 @@ export default function Home() {
                   </div>
                   <small>
                     {run.source === "sample"
-                      ? "Illustrative data · no payment was made"
+                      ? "Example offer | No payment recorded"
                       : "Only server-verified captured payments count"}
                   </small>
                 </div>
@@ -742,7 +742,7 @@ export default function Home() {
                       {busy === "analyze"
                         ? "Investigating…"
                         : run.source === "sample"
-                          ? "Investigate sample"
+                          ? "Review example"
                           : "Run investigation"}
                       <ArrowUpRight size={15} />
                     </button>
@@ -806,40 +806,6 @@ export default function Home() {
                   </span>
                 </div>
               </section>
-              <section
-                className="signal-strip"
-                aria-label="Reviewer signals demonstrated in this prototype"
-              >
-                <div className="signal-strip-heading">
-                  <span className="overline">PUBLIC BUILDER SIGNALS</span>
-                  <small>
-                    Evidence shown here is prototype-specific; this is not an
-                    official Razorpay scorecard.
-                  </small>
-                </div>
-                <div>
-                  <span>01</span>
-                  <strong>Problem taste</strong>
-                  <p>One costly, reproducible offer mismatch.</p>
-                </div>
-                <div>
-                  <span>02</span>
-                  <strong>Build quality</strong>
-                  <p>Paise boundaries, immutable versions, safe retries.</p>
-                </div>
-                <div>
-                  <span>03</span>
-                  <strong>AI judgment</strong>
-                  <p>AI reads terms; code owns money math and gates.</p>
-                </div>
-                <div>
-                  <span>04</span>
-                  <strong>Failure recovery</strong>
-                  <p>
-                    Stored attempts can recover after a lost checkout callback.
-                  </p>
-                </div>
-              </section>
               <div className="overview-grid">
                 <Metric
                   label="PURCHASES PLANNED"
@@ -881,7 +847,7 @@ export default function Home() {
                   <div className="inline">
                     <span className="tag neutral">
                       {run.source === "sample"
-                        ? "Illustrative sample"
+                        ? "Example offer"
                         : run.source === "ai"
                           ? "AI-assisted · confirmed"
                           : "Manually confirmed"}
@@ -962,7 +928,7 @@ export default function Home() {
                       </div>
                       <div className="poster-footer">
                         {run.source === "sample"
-                          ? "ILLUSTRATIVE OFFER"
+                          ? "EXAMPLE OFFER"
                           : "CONFIRMED TERMS PREVIEW"}
                         <span>INR · INSTANT DISCOUNT</span>
                       </div>
@@ -1228,7 +1194,7 @@ export default function Home() {
                     <strong>{r.title}</strong>
                     <small>
                       {r.source === "sample"
-                        ? "Illustrative sample"
+                        ? "Example offer"
                         : new Date(r.createdAt).toLocaleString("en-IN")}{" "}
                       · {r.cloud ? "PostgreSQL" : "Browser draft"}
                     </small>
@@ -1301,59 +1267,16 @@ export default function Home() {
               </section>
             </>
           )}
-          {tab === "Evaluation" && (
+          {tab === "Quality checks" && (
             <>
               <Benchmark
                 ready={status.extraction}
                 onConnections={() => setModal("settings")}
               />
-              <div className="evaluation-hero">
-                <div>
-                  <span className="eyebrow">HONEST BY DESIGN</span>
-                  <h2>Evidence over accuracy claims.</h2>
-                  <p>
-                    The planned benchmark is 20 labeled posters. Merchant images
-                    and held-out extraction results are pending. The sample is a
-                    demonstration, not a benchmark result.
-                  </p>
-                </div>
-                <FlaskConical size={65} />
-              </div>
-              <div className="overview-grid">
-                <Metric
-                  label="MISMATCH CASES · TARGET"
-                  value="08"
-                  text="Broken offers incorrectly approved"
-                  icon={<AlertTriangle size={20} />}
-                />
-                <Metric
-                  label="VALID MATCHES · TARGET"
-                  value="07"
-                  text="Valid offers correctly approved"
-                  icon={<Check size={20} />}
-                />
-                <Metric
-                  label="AMBIGUOUS · TARGET"
-                  value="05"
-                  text="Cases held for clarification"
-                  icon={<CircleHelp size={20} />}
-                />
-              </div>
               <section className="panel evaluation-list">
-                <h2>The benchmark checklist</h2>
-                {[
-                  "Freeze 6 permissioned merchant posters and 14 synthetic posters before tuning.",
-                  "Label expected fields, settings and ambiguity independently.",
-                  "Include Hinglish, rotated fine print, low resolution, caps, exclusions and tax conditions.",
-                  "Report false passes, correct matches, clarification holds and field errors.",
-                  "Keep inputs, expected answers, actual outputs, model, prompt version and failures.",
-                ].map((text, i) => (
-                  <div key={text}>
-                    <span>{i + 1}</span>
-                    <p>{text}</p>
-                    <span className="tag neutral">Pending</span>
-                  </div>
-                ))}
+                <h2>Understand your results</h2>
+                <p>Run the reference posters against your connected model to check extracted terms, matching offers, and cases that need clarification.</p>
+                <p>Results apply to these reference images only. Review each source poster before confirming an offer, and use payment evidence to verify checkout outcomes.</p>
               </section>
             </>
           )}
@@ -1362,7 +1285,7 @@ export default function Home() {
               <ScanLine size={15} />
               Built to check the promise, not assume it.
             </span>
-            <span>Independent prototype · Razorpay Test Mode</span>
+            <span>Offer Checker | Payments in Test Mode</span>
           </footer>
         </main>
       </div>
@@ -1412,7 +1335,7 @@ export default function Home() {
                 <span className="eyebrow">SERVER CONNECTIONS</span>
                 <h2>Connect the evidence.</h2>
                 <p className="modal-intro">
-                  The sample works without credentials. Real extraction and
+                  Connect your services to enable extraction and
                   payments require server configuration.
                 </p>
                 <div className="connection-list">

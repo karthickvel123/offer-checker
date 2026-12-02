@@ -186,8 +186,8 @@ export function Investigation({
         ))}
       </section>
       <section className="panel lab-panel">
-        <span className="eyebrow">PRESENTATION WALKTHROUGH</span>
-        <h2>Explain this run in four steps</h2>
+        <span className="eyebrow">REVIEW SUMMARY</span>
+        <h2>From offer to verification</h2>
         <div className="demo-tabs">
           {["Promise", "Mismatch", "Correction", "Verification"].map((s, i) => (
             <button
@@ -208,7 +208,7 @@ export function Investigation({
               result.proposal
                 ? `Align ${result.proposal.changedFields.join(", ")} with the confirmed poster, then replay ${result.cases.length} unchanged purchases. This does not modify Razorpay.`
                 : "The configured fields already match the poster.",
-              `${verified} captured UPI payments verified; ${disagree} disagree with the poster. Offer causation remains unresolved. Complete fresh Test Mode checkouts to demonstrate the actual integration.`,
+              `${verified} captured UPI payments verified; ${disagree} disagree with the poster. Offer causation remains unresolved. Complete fresh Test Mode checkouts to verify the checkout outcome.`,
             ][demoStep]
           }
         </p>
