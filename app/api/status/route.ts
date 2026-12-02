@@ -1,10 +1,11 @@
 import { config } from "@/lib/server";
 import { getChatGPTUser } from "@/app/chatgpt-auth";
+import { extractionProvider } from "@/lib/extraction-provider";
 export async function GET() {
   return Response.json(
     {
       authenticated: Boolean(await getChatGPTUser()),
-      extraction: Boolean(config("OPENAI_API_KEY") && config("OPENAI_MODEL")),
+      extraction: extractionProvider(config).ready,
       payments:
         config("RAZORPAY_KEY_ID").startsWith("rzp_test_") &&
         Boolean(config("RAZORPAY_KEY_SECRET")),

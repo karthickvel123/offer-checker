@@ -1420,7 +1420,7 @@ export default function Home() {
                     {
                       name: "Poster extraction",
                       ok: status.extraction,
-                      detail: "OPENAI_API_KEY + OPENAI_MODEL",
+                      detail: "Gemini, OpenRouter or OpenAI: API key + vision model",
                     },
                     {
                       name: "Razorpay Test Mode",

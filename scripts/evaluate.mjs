@@ -1,18 +1,19 @@
 import { readFileSync, existsSync } from "node:fs";
 import { scoreBenchmark } from "../lib/benchmark.ts";
 const manifest = JSON.parse(
-  readFileSync(new URL("../evaluation/manifest.json", import.meta.url), "utf8"),
+  readFileSync(process.argv[3] || new URL("../evaluation/manifest.json", import.meta.url), "utf8"),
 );
 const path = process.argv[2];
-if (!path) {
+if (!path || path === "-") {
   console.log(
     JSON.stringify(
       {
         status: "not_run",
+        dataset: manifest.version,
         syntheticPosters: manifest.cases.length,
         merchantPosters: 0,
         message:
-          "Run the in-app benchmark or provide a predictions JSON file. No extraction scores measured.",
+          "Provide collected model predictions for this dataset. The in-app batch benchmark covers synthetic-v1 only. No extraction scores measured.",
       },
       null,
       2,

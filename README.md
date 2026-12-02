@@ -27,13 +27,15 @@ A ₹1,000-only test misses the problem. The exact threshold exposes it. These a
 - Server-created Razorpay Test Mode orders at the **original cart amount**, with a configured offer ID. Live keys are rejected.
 - Callback signature verification plus independent order/payment retrieval. Capture, agreement, offer association and attribution are separate results. Unreconciled, refunded, incomplete or partial payments do not receive a verified charge.
 - Merchant-scoped PostgreSQL schema, immutable run versions, checkout attempts and payment-ID deduplication.
-- 25 deterministic tests, local HTTP smoke checks, CI workflow, 14 synthetic poster fixtures, and a benchmark scoring script.
+- Deterministic and mocked-provider regression tests, local HTTP smoke tooling, a CI workflow, 14 frozen synthetic poster fixtures, 8 separate adversarial PNG fixtures, and reproducible scoring scripts. `npm test` reports the current test count.
 
 ## Current validation status
 
 The core tests, type check and production build have been run locally. External AI, Razorpay and PostgreSQL integrations have **not** been exercised with real credentials. No captured payment, merchant validation or extraction accuracy score is claimed. Browser-based visual QA was unavailable in the build session.
 
 The UI works with an explicitly labeled illustrative sample and manual rule confirmation. Browser drafts are not the durable evidence store. Real checkout requires PostgreSQL so attempts cannot silently become ephemeral.
+
+See the [dated verification record](evaluation/RESULTS.md) for the latest local check results and the deterministic strategy comparison. Image extraction and real payment results remain unmeasured.
 
 ## Run locally
 
@@ -54,8 +56,12 @@ Copy `.env.example` to `.dev.vars` for local Worker preview. Set secrets only on
 
 | Variable | Purpose |
 |---|---|
+| `GEMINI_API_KEY` | Server-side Google AI Studio API key |
+| `GEMINI_MODEL` | Image-capable structured-output model, e.g. `gemini-3.1-flash-lite` |
 | `OPENAI_API_KEY` | AI extraction provider credential |
 | `OPENAI_MODEL` | An available image-capable model supporting structured outputs |
+| `OPENROUTER_API_KEY` | Alternative server-side OpenRouter credential |
+| `OPENROUTER_MODEL` | Full OpenRouter provider/model ID supporting image input and structured outputs |
 | `RAZORPAY_KEY_ID` | Must begin with `rzp_test_` |
 | `RAZORPAY_KEY_SECRET` | Test Mode API and callback verification secret |
 | `DATABASE_URL` | Neon PostgreSQL connection string, used over HTTP |
@@ -67,6 +73,10 @@ Copy `.env.example` to `.dev.vars` for local Worker preview. Set secrets only on
 4. Enter its non-secret `offer_…` ID under **Connections**.
 5. Open a UPI case, complete the Test Mode checkout, then inspect verified evidence. Use **Retry server verification** if capture is still pending.
 6. Save both the original and corrected run and perform fresh payments for the corrected version.
+
+For Gemini, create a key in [Google AI Studio](https://aistudio.google.com/apikey), then set `GEMINI_API_KEY` and `GEMINI_MODEL="gemini-3.1-flash-lite"` in `.dev.vars`. Gemini uses Google's OpenAI-compatible Chat Completions endpoint with image input and JSON Schema output. Truncated or refused responses are rejected before validation. This integration still needs a live key check and corpus evaluation; unit tests do not establish model accuracy.
+
+Provider priority is Gemini, then OpenRouter, then OpenAI. Either nonempty setting for a higher-priority provider selects it; incomplete configuration never silently uses another provider. Clear both settings for a provider to switch away. OpenRouter requires a full provider/model ID. OpenRouter and OpenAI use Responses APIs. All providers retain the same schema validation, timeout, source-quote checks and merchant confirmation. Configuration readiness is not proof of successful authentication. Restart the local app after editing `.dev.vars`; local settings do not configure the hosted site.
 
 Private R2 storage is declared as `BUCKET` in `.openai/hosting.json`; Sites provisions it for hosted use and emulates it locally. PostgreSQL remains an external owner-configured service. The initial hosted application must remain owner-private because it uses one configured merchant account.
 
@@ -85,6 +95,19 @@ The last command reports **not_run** until an actual predictions file is supplie
 
 ## Review the implementation
 
+Start with the [claim-to-code evidence map](docs/EVIDENCE_MAP.md) and [design decisions](docs/DECISIONS.md). They identify executable checks and distinguish implementation from integrations that remain unvalidated. Investigation is deterministic; AI interprets poster images and does not autonomously execute payments.
+
+### Credential-free evaluation
+
+```sh
+node scripts/evaluate-boundaries.mjs
+node scripts/evaluate.mjs - evaluation/challenges/manifest.json
+```
+
+The first command compares targeted boundary checks against one UPI cart INR 100 above both thresholds on eight authored rule pairs, including two matching controls. It reports detection, misses, false alarms and check counts. It is a deterministic simulation, not an extraction benchmark, merchant study or revenue measurement.
+
+The second reports **not_run** for the new adversarial image corpus until real predictions are supplied. It covers image-embedded instructions, hidden restrictions, conflicting thresholds, unreadable amounts, delayed cashback, fractional paise and benign controls. See the [evaluation protocol](evaluation/README.md) for how to collect and score outputs. The browser Evaluation tab continues to use the original 14-image dataset.
+
 | Area | Files |
 |---|---|
 | Deterministic comparison and payment assessment | `lib/offer-engine.ts` |
@@ -92,7 +115,8 @@ The last command reports **not_run** until an actual predictions file is supplie
 | Provider calls, authentication and request bounds | `lib/server.ts` |
 | Immutable PostgreSQL snapshots | `lib/repository.ts`, `db/postgres.sql` |
 | Extract, analyze, upload, checkout and verify APIs | `app/api/` |
-| Failure and boundary tests | `tests/engine.test.ts` |
+| Failure, replay, recovery, scoring and boundary tests | `tests/engine.test.ts`, `tests/regressions.test.ts`, `tests/investigation.test.ts`, `tests/challenges.test.ts` |
+| Reviewer evidence map and trade-offs | [Evidence map](docs/EVIDENCE_MAP.md), [Decisions](docs/DECISIONS.md) |
 | Architecture and trust boundaries | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
 | Reviewer walkthrough | [`docs/DEMO.md`](docs/DEMO.md) |
 
