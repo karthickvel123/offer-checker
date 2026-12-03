@@ -34,6 +34,7 @@ import {
   type Case,
   type Purchase,
 } from "@/lib/offer-engine";
+import { checkoutDisplay } from "@/lib/checkout-policy";
 import { latestEvidence } from "@/lib/evidence-selection";
 import { runSchema } from "@/lib/contracts";
 import { Investigation } from "@/app/components/investigation";
@@ -375,7 +376,7 @@ export default function Home() {
       setModal("settings");
       return;
     }
-    if (!/^offer_[A-Za-z0-9]+$/.test(offerId)) {
+    if (c.method === "upi" && !/^offer_[A-Za-z0-9]+$/.test(offerId)) {
       setNotice("Enter an active Test Mode offer ID in Connections.");
       setModal("settings");
       return;
@@ -395,7 +396,7 @@ export default function Home() {
       const result = await api("checkout", {
         run: inputOf(run),
         caseId: c.id,
-        offerId,
+        ...(c.method === "upi" ? { offerId } : {}),
       });
       const id = run.id,
         version = run.version;
@@ -418,6 +419,7 @@ export default function Home() {
         name: "Offer Checker",
         description: `Test purchase · ${money(c.amount)}`,
         theme: { color: "#235b49" },
+        config: checkoutDisplay(c.method),
         handler: async (response: any) => {
           const payload = { ...response, token: result.token };
           try {
@@ -1532,11 +1534,33 @@ export default function Home() {
                   <CircleHelp size={18} />
                   <p>
                     {detail.method === "card"
-                      ? "Card is an ineligible prediction control. Merchant-assisted checkout is UPI-only in this release."
-                      : "Checkout creates an order for the original cart amount with your configured offer. Complete a UPI Test Mode payment; the server then verifies the outcome."}
+                      ? "This card control checks payment processing at the full cart amount. It does not test or verify the UPI discount. The selected UPI offer is not attached to this order."
+                      : "The order starts at the original cart amount. Select the offer in Checkout if available. Only a captured payment can establish the final charge; the opening price is not proof of a discount."}
                   </p>
                 </div>
-                {detail.method === "upi" && (
+                {detail.method === "upi" ? (
+                  <div className="info-box">
+                    <AlertTriangle size={18} />
+                    <div>
+                      <strong>UPI Test Mode availability</strong>
+                      <p>If Razorpay offers a UPI ID field, use success@razorpay. If only a QR code appears, close Checkout; this app cannot simulate that QR payment. Do not use a real banking app. This case stays unverified.</p>
+                      <button className="text-button" onClick={() => {
+                        const control = run.cases.find(c => c.method === "card");
+                        if (control) setDetail(control);
+                      }}>Use the separate card test control</button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="info-box">
+                    <CreditCard size={18} />
+                    <div>
+                      <strong>Razorpay test card</strong>
+                      <p>Use 4100 2800 0000 1007, any three-digit CVV, and a future expiry date. Follow the mock bank screen; if an OTP is requested, use a random 4-10 digit value. Never enter a real card.</p>
+                      <a href="https://razorpay.com/docs/payments/payments/test-card-details" target="_blank" rel="noreferrer">Official test card instructions</a>
+                    </div>
+                  </div>
+                )}
+                {(
                   <button
                     className="primary full"
                     disabled={!!busy}
@@ -1548,7 +1572,7 @@ export default function Home() {
                       <CreditCard size={17} />
                     )}
                     {checkoutReady
-                      ? "Open Test Mode checkout"
+                      ? (detail.method === "card" ? "Open card test checkout" : "Open UPI test checkout")
                       : "Configure checkout"}
                   </button>
                 )}

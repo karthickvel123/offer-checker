@@ -154,3 +154,11 @@ Rescore the exported report with `node scripts/evaluate.mjs path/to/offer-extrac
 Start the local app with network access, then run `scripts/verify-test-integration.mjs` with `TEST_OFFER_ID` set to your active Test Mode offer ID. This explicitly creates a synthetic S01 review and one unpaid test order. It checks poster storage, extraction, boundary analysis, database persistence and order creation. It does not complete Checkout or claim payment capture. Synthetic clarification is recorded against the frozen fixture when requested by the model.
 
 Hosted secrets are configured separately from `.dev.vars`. Keep the deployment owner-private while it uses a single merchant account. A final merchant-assisted Checkout is required to validate captured-payment evidence.
+
+## QR-only UPI Test Mode checkout
+
+Razorpay controls the available UPI interface. If Checkout shows a UPI ID field, use its documented `success@razorpay` test ID. If it shows only a QR code, close Checkout and leave the UPI case unverified; do not scan it with a real banking app. The app cannot fabricate a provider payment or a success callback.
+
+Use the separate planned card control to test the payment plumbing. It creates a full-cart Test Mode order without attaching the selected UPI offer and displays only cards. Its captured payment is recorded against the card case and never advances the UPI verification count. This validates payment processing only, not application of the UPI offer. The initial Checkout price is the order amount, not evidence of the final captured charge.
+
+References: [Razorpay test cards](https://razorpay.com/docs/payments/payments/test-card-details), [UPI test IDs](https://razorpay.com/docs/payments/payments/test-upi-details), and [Checkout method configuration](https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/configure-payment-methods/sample-code/).

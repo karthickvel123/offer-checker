@@ -2,7 +2,7 @@
 
 1. Open the illustrative UPI weekend offer. Explicitly identify it as sample data.
 2. At ₹999, show the ₹200 discrepancy between an inclusive advertised threshold and an exclusive merchant rule. Explain why testing ₹1,000 alone misses it.
-3. Inspect the adjacent paise boundaries and card-method control. The card case is prediction-only in this UPI release.
+3. Inspect the adjacent paise boundaries and card-method control. The card case supports a separate full-price Test Mode payment control; it does not verify the UPI discount.
 4. Open the evidence inspector. Point out that no captured payment has yet been verified.
 5. Review the proposed correction and create a new version. Show that the purchase IDs and amounts are identical and the old version remains in Run history.
 6. Upload a permissioned poster, run configured AI extraction, inspect its source quotes and resolve uncertainty. Never present manual entry as AI extraction.

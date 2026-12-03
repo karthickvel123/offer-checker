@@ -1,3 +1,7 @@
+## Checkout correction - December 3, 2026
+
+53 tests and TypeScript checking passed. The local API created an unpaid card-control Test Mode order for INR 999.01 and persisted its checkout attempt. The selected UPI offer is omitted from card-control requests. Neither card capture nor the QR-only UPI flow has been completed; the UPI discount remains unverified. Earlier prediction-only card limitations below describe the earlier version.
+
 # Integration verification - December 3, 2026
 
 - 50 unit/regression tests passed and TypeScript checking passed.

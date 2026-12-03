@@ -11,11 +11,12 @@ import { database, saveRun, authoritativeReplay } from "@/lib/repository";
 import { runSchema } from "@/lib/contracts";
 import { plan } from "@/lib/offer-engine";
 import { z } from "zod";
+import { checkoutOffer } from "@/lib/checkout-policy";
 const schema = z
   .object({
     run: runSchema,
     caseId: z.string().max(100),
-    offerId: z.string().regex(/^offer_[A-Za-z0-9]+$/),
+    offerId: z.string().regex(/^offer_[A-Za-z0-9]+$/).optional(),
   })
   .strict();
 export async function POST(req: Request) {
@@ -27,11 +28,14 @@ export async function POST(req: Request) {
       input.run.settings,
       await authoritativeReplay(merchant, input.run),
     ).find((c) => c.id === input.caseId);
-    if (!testCase || testCase.method !== "upi")
+    if (!testCase)
       throw new ApiError(
         400,
-        "Only planned UPI cases support checkout in this release. Card controls are predictions only.",
+        "Choose a purchase from the server-generated test plan.",
       );
+    if (testCase.method === "upi" && !input.offerId)
+      throw new ApiError(400, "A UPI check requires a Test Mode offer ID.");
+    const policy = checkoutOffer(testCase.method, input.offerId);
     const sql = database();
     sign({ preflight: true });
     await saveRun(merchant, input.run);
@@ -39,7 +43,7 @@ export async function POST(req: Request) {
       amount: testCase.amount,
       currency: "INR",
       partial_payment: false,
-      offers: [input.offerId],
+      ...policy.orderOptions,
       receipt: `oc_${crypto.randomUUID().replaceAll("-", "")}`,
       notes: {
         run_id: input.run.id,
@@ -61,7 +65,7 @@ export async function POST(req: Request) {
       merchant,
       orderId: order.id,
       testCase,
-      offerId: input.offerId,
+      offerId: policy.offerId,
       runId: input.run.id,
       version: input.run.version,
       expires: Date.now() + 24 * 60 * 60 * 1000,
