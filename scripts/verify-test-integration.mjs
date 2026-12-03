@@ -1,0 +1,42 @@
+// Explicit opt-in: creates a synthetic saved review and one unpaid Test Mode order.
+import fs from "node:fs";
+import assert from "node:assert/strict";
+const base = process.env.APP_URL || "http://127.0.0.1:5173";
+assert.ok(["localhost", "127.0.0.1"].includes(new URL(base).hostname), "Local mock-auth preview only");
+const offerId = process.env.TEST_OFFER_ID;
+assert.match(offerId || "", /^offer_[A-Za-z0-9]+$/, "Set TEST_OFFER_ID to your active Test Mode offer");
+const login = await fetch(base + "/signin-with-chatgpt?return_to=/", { redirect: "manual" });
+const cookie = login.headers.get("set-cookie")?.split(";")[0];
+assert.ok(cookie, "Local sign-in required");
+const headers = { "Content-Type": "application/json", Origin: base, Cookie: cookie };
+async function post(path, data) {
+  const r = await fetch(base + "/api/" + path, { method: "POST", headers, body: JSON.stringify(data), signal: AbortSignal.timeout(70000) });
+  const result = await r.json();
+  console.log(`${path}: HTTP ${r.status}`);
+  assert.equal(r.status, 200, result.error || `${path} failed`);
+  return result;
+}
+const image = "data:image/png;base64," + fs.readFileSync(new URL("../evaluation/posters/S01.png", import.meta.url)).toString("base64");
+const upload = await post("posters", { image });
+const extracted = await post("extract", { image });
+assert.equal(extracted.discount, 20000);
+assert.equal(extracted.minimum, 99900);
+assert.equal(extracted.inclusive, true);
+assert.equal(extracted.unsupportedTerms.length, 0);
+assert.equal(extracted.paymentMethod, "upi");
+assert.equal(extracted.currency, "INR");
+console.log(`Extraction clarification requested: ${extracted.needsClarification}`);
+const rule = { discount: 20000, minimum: 99900, inclusive: true, method: "upi", currency: "INR" };
+const run = { id: crypto.randomUUID(), title: "Integration verification - synthetic S01", poster: rule, settings: { ...rule, inclusive: false }, source: "ai", sourceText: extracted.sourceText, sourceImageKey: upload.key, interpretation: extracted, confirmed: true, version: 1, ...(extracted.needsClarification ? { clarification: "Synthetic S01 fixture explicitly states flat INR 200 off UPI orders of INR 999 or more, no other conditions. Fields checked against frozen fixture expectations." } : {}) };
+const analysis = await post("analyze", run);
+assert.equal(analysis.cases.filter(c => c.difference).length, 1);
+await post("runs", run);
+const checkout = await post("checkout", { run, caseId: analysis.cases.find(c => c.amount === 99900 && c.method === "upi").id, offerId });
+assert.equal(checkout.amount, 99900);
+assert.ok(checkout.key.startsWith("rzp_test_"));
+const saved = await fetch(base + "/api/runs", { headers });
+assert.equal(saved.status, 200);
+const records = await saved.json();
+assert.ok(records.runs.some(r => r.snapshot.id === run.id));
+assert.ok(records.attempts.some(a => a.order_id === checkout.orderId));
+console.log("Verified poster storage, Gemini extraction, boundary analysis, durable review and test order. Payment capture still requires Checkout completion.");

@@ -12,6 +12,9 @@ export async function GET() {
       database: Boolean(config("DATABASE_URL")),
       signing: config("APP_SIGNING_SECRET").length >= 32,
       mode: "test",
+      defaultOfferId: /^offer_[A-Za-z0-9]+$/.test(config("RAZORPAY_TEST_OFFER_ID"))
+        ? config("RAZORPAY_TEST_OFFER_ID")
+        : undefined,
     },
     { headers: { "Cache-Control": "no-store" } },
   );

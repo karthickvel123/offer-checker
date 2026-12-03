@@ -2234,3 +2234,12 @@ td small {
     padding-left: 0;
   }
 }
+
+.workspace-empty { padding: clamp(28px, 5vw, 72px); text-align: center; }
+.empty-icon { display: inline-flex; padding: 20px; margin-bottom: 24px; color: #2458dc; background: #edf3ff; border-radius: 20px; }
+.workspace-empty > .eyebrow { display: block; }
+.workspace-empty h2 { font-size: clamp(24px, 3vw, 36px); margin: 12px 0; }
+.workspace-empty > p { max-width: 620px; margin: 0 auto; line-height: 1.7; color: #536178; }
+.empty-actions, .empty-connections { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; align-items: center; margin-top: 28px; }
+.empty-connections { padding-top: 24px; border-top: 1px solid #e5e9f0; font-size: 14px; color: #536178; }
+.workspace-empty > .empty-note { margin-top: 22px; font-size: 14px; }

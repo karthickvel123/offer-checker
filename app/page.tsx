@@ -63,6 +63,7 @@ type Status = {
   payments: boolean;
   database: boolean;
   signing: boolean;
+  defaultOfferId?: string;
 };
 const sample: Run = {
   id: "2f8f9530-a108-4c0a-936b-e949774817a0",
@@ -120,7 +121,7 @@ function download(run: Run) {
 }
 export default function Home() {
   const [tab, setTab] = useState("Overview"),
-    [runs, setRuns] = useState<Run[]>([sample]),
+    [runs, setRuns] = useState<Run[]>([]),
     [selected, setSelected] = useState(0),
     [status, setStatus] = useState<Status>({
       extraction: false,
@@ -153,7 +154,7 @@ export default function Home() {
       const stored = localStorage.getItem("offer-checker-v1");
       if (stored) {
         const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length) {
+        if (Array.isArray(parsed)) {
           parsed.forEach((r) => {
             validateRule(r.poster);
             validateRule(r.settings);
@@ -163,10 +164,16 @@ export default function Home() {
         }
       }
     } catch {
-      setNotice("Saved drafts could not be loaded. The sample is ready.");
+      setNotice("Saved drafts could not be loaded. You can start a new review or load saved reviews.");
     }
+    let savedOfferId: string | null = null;
+    try { savedOfferId = localStorage.getItem("offer-checker-offer-id"); } catch { /* Storage may be disabled. */ }
+    if (savedOfferId) setOfferId(savedOfferId);
     api("status")
-      .then(setStatus)
+      .then((next: Status) => {
+        setStatus(next);
+        if (!savedOfferId && next.defaultOfferId) setOfferId(next.defaultOfferId);
+      })
       .catch(() => setNotice("Could not read connection status."));
     setReady(true);
   }, []);
@@ -178,6 +185,14 @@ export default function Home() {
         setNotice("Browser storage is full. Export your report to keep it.");
       }
   }, [runs, ready]);
+  useEffect(() => {
+    if (ready) {
+      try { localStorage.setItem("offer-checker-offer-id", offerId); } catch { /* Optional local preference. */ }
+    }
+  }, [offerId, ready]);
+  useEffect(() => {
+    if (status.authenticated && status.database) void sync();
+  }, [status.authenticated, status.database]);
   useEffect(() => {
     if (!modal) return;
     const previous = document.activeElement as HTMLElement;
@@ -606,7 +621,26 @@ export default function Home() {
               </button>
             </div>
           )}
-          {tab === "Overview" && (
+          {ready && runs.length === 0 && tab !== "Quality checks" && (
+            <section className="panel workspace-empty">
+              <div className="empty-icon"><FileImage size={32} /></div>
+              <span className="eyebrow">YOUR OFFER WORKSPACE</span>
+              <h2>Start with an offer worth checking.</h2>
+              <p>Upload your poster or enter its terms. We will compare the advertised discount with checkout settings and prepare the purchases you need to verify.</p>
+              <div className="empty-actions">
+                <button className="primary" onClick={() => setModal("new")}><Plus size={18} /> Create your first review</button>
+                <button className="secondary" onClick={() => add({ ...sample, createdAt: new Date().toISOString() })}>Explore an example</button>
+              </div>
+              <div className="empty-connections">
+                <span>{status.extraction ? "Extraction configured" : "Extraction needs setup"}</span>
+                <span>{checkoutReady ? "Test payments configured" : "Test payments need setup"}</span>
+                <button className="text-button" onClick={() => setModal("settings")}>Manage connections</button>
+              </div>
+              <p className="empty-note">Payments use Razorpay Test Mode. No real money moves.</p>
+            </section>
+          )}
+          {!ready && <div className="notice" role="status">Loading your workspace...</div>}
+          {runs.length > 0 && tab === "Overview" && (
             <>
               <section className="review-hero">
                 <div className="review-hero-copy">
@@ -1153,7 +1187,7 @@ export default function Home() {
               </div>
             </>
           )}
-          {tab === "Investigation" && (
+          {runs.length > 0 && tab === "Investigation" && (
             <Investigation
               key={`${run.id}:${run.version}`}
               run={run}
@@ -1210,7 +1244,7 @@ export default function Home() {
               ))}
             </section>
           )}
-          {tab === "Payment evidence" && (
+          {runs.length > 0 && tab === "Payment evidence" && (
             <>
               <div className="evidence-intro">
                 <ShieldCheck size={32} />
@@ -1335,20 +1369,19 @@ export default function Home() {
                 <span className="eyebrow">SERVER CONNECTIONS</span>
                 <h2>Connect the evidence.</h2>
                 <p className="modal-intro">
-                  Connect your services to enable extraction and
-                  payments require server configuration.
+                  Review your server connections and select the offer to use for test payments.
                 </p>
                 <div className="connection-list">
                   {[
                     {
                       name: "Poster extraction",
                       ok: status.extraction,
-                      detail: "Gemini, OpenRouter or OpenAI: API key + vision model",
+                      detail: "Reads offer terms from uploaded posters",
                     },
                     {
                       name: "Razorpay Test Mode",
                       ok: status.payments,
-                      detail: "RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET",
+                      detail: "Creates test orders and verifies payment outcomes",
                     },
                     {
                       name: "PostgreSQL evidence store",
@@ -1404,7 +1437,7 @@ export default function Home() {
                     setModal(null);
                   }}
                 >
-                  Done
+                  Save connections
                 </button>
               </>
             )}

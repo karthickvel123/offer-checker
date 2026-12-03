@@ -1,3 +1,16 @@
+# Integration verification - December 3, 2026
+
+- 50 unit/regression tests passed and TypeScript checking passed.
+- Razorpay Test Mode authentication succeeded; Neon contains all three application tables.
+- The local application API successfully stored a poster, extracted S01 with Gemini, analyzed its threshold mismatch, saved the review, created a Razorpay order for INR 999 with the configured offer, and reloaded the saved review and checkout attempt.
+- Gemini requested clarification on S01 during this run. The integration script checked known expected fields and recorded synthetic fixture confirmation; no merchant approval is implied.
+- The test order is unpaid. Checkout completion, capture, discount application and server-verified payment evidence are still pending.
+- Browser interaction and visual QA remain unverified. Corpus-level AI accuracy remains unmeasured.
+
+The command is `TEST_OFFER_ID=<your-test-offer> node scripts/verify-test-integration.mjs` (use PowerShell environment syntax on Windows). It is restricted to the local mock-auth preview and creates persistent synthetic records plus an unpaid Test Mode order.
+
+---
+
 # Verification record - December 2, 2026
 
 These results apply to the local evidence-map and adversarial-corpus update. They are not a Razorpay evaluation or a live payment validation.

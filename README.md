@@ -22,7 +22,7 @@ A ₹1,000-only test misses the problem. The exact threshold exposes it. These a
 
 - Responsive review workspace, editable poster/settings terms, source text, targeted purchases, evidence inspector, version history, JSON exports, and correction replay.
 - Integer-paise rule engine with qualifying, boundary, and ineligible-method controls. Replay preserves the original purchase list.
-- Vision extraction endpoint using OpenAI Responses and structured outputs, source quotations, clarification questions, and explicit holds for unsupported conditions. Requires an image-capable model configured by the owner.
+- Vision extraction endpoint supporting Gemini, OpenRouter and OpenAI with structured outputs, source quotations, clarification questions, and explicit holds for unsupported conditions. Requires an image-capable model configured by the owner.
 - Private poster upload/retrieval with merchant ownership checks and file-type/size validation.
 - Server-created Razorpay Test Mode orders at the **original cart amount**, with a configured offer ID. Live keys are rejected.
 - Callback signature verification plus independent order/payment retrieval. Capture, agreement, offer association and attribution are separate results. Unreconciled, refunded, incomplete or partial payments do not receive a verified charge.
@@ -31,9 +31,9 @@ A ₹1,000-only test misses the problem. The exact threshold exposes it. These a
 
 ## Current validation status
 
-The core tests, type check and production build have been run locally. External AI, Razorpay and PostgreSQL integrations have **not** been exercised with real credentials. No captured payment, merchant validation or extraction accuracy score is claimed. Browser-based visual QA was unavailable in the build session.
+The core tests, type check and production build have been run locally. Gemini extraction, Neon persistence and Razorpay Test Mode order creation have been exercised through the local app API with configured credentials. No captured payment, merchant validation or corpus-level extraction accuracy score is claimed. Browser-based visual QA was unavailable in the build session.
 
-The UI works with an explicitly labeled illustrative sample and manual rule confirmation. Browser drafts are not the durable evidence store. Real checkout requires PostgreSQL so attempts cannot silently become ephemeral.
+New workspaces start empty, with an optional example and manual rule confirmation. Saved reviews load after sign-in when the database is configured. Browser drafts are not the durable evidence store. Real checkout requires PostgreSQL so attempts cannot silently become ephemeral.
 
 See the [dated verification record](evaluation/RESULTS.md) for the latest local check results and the deterministic strategy comparison. Image extraction and real payment results remain unmeasured.
 
@@ -64,6 +64,7 @@ Copy `.env.example` to `.dev.vars` for local Worker preview. Set secrets only on
 | `OPENROUTER_MODEL` | Full OpenRouter provider/model ID supporting image input and structured outputs |
 | `RAZORPAY_KEY_ID` | Must begin with `rzp_test_` |
 | `RAZORPAY_KEY_SECRET` | Test Mode API and callback verification secret |
+| `RAZORPAY_TEST_OFFER_ID` | Optional default Test Mode offer ID for Connections |
 | `DATABASE_URL` | Neon PostgreSQL connection string, used over HTTP |
 | `APP_SIGNING_SECRET` | Cryptographically random value of at least 32 characters |
 
@@ -74,7 +75,7 @@ Copy `.env.example` to `.dev.vars` for local Worker preview. Set secrets only on
 5. Open a UPI case, complete the Test Mode checkout, then inspect verified evidence. Use **Retry server verification** if capture is still pending.
 6. Save both the original and corrected run and perform fresh payments for the corrected version.
 
-For Gemini, create a key in [Google AI Studio](https://aistudio.google.com/apikey), then set `GEMINI_API_KEY` and `GEMINI_MODEL="gemini-3.1-flash-lite"` in `.dev.vars`. Gemini uses Google's OpenAI-compatible Chat Completions endpoint with image input and JSON Schema output. Truncated or refused responses are rejected before validation. This integration still needs a live key check and corpus evaluation; unit tests do not establish model accuracy.
+For Gemini, create a key in [Google AI Studio](https://aistudio.google.com/apikey), then set `GEMINI_API_KEY` and `GEMINI_MODEL="gemini-3.1-flash-lite"` in `.dev.vars`. Gemini uses Google's OpenAI-compatible Chat Completions endpoint with image input and JSON Schema output. Truncated or refused responses are rejected before validation. A live sample extraction passed; corpus evaluation remains pending. Unit tests and a single sample do not establish model accuracy.
 
 Provider priority is Gemini, then OpenRouter, then OpenAI. Either nonempty setting for a higher-priority provider selects it; incomplete configuration never silently uses another provider. Clear both settings for a provider to switch away. OpenRouter requires a full provider/model ID. OpenRouter and OpenAI use Responses APIs. All providers retain the same schema validation, timeout, source-quote checks and merchant confirmation. Configuration readiness is not proof of successful authentication. Restart the local app after editing `.dev.vars`; local settings do not configure the hosted site.
 
@@ -147,3 +148,9 @@ Open **Investigation** for the selected run's deterministic tool trace, single-f
 Open **Evaluation** to run all 14 frozen synthetic PNG fixtures through the configured extraction endpoint. It checks image hashes, sends only each image to the extractor, derives decisions from the returned terms and declared checkout settings, and reports exact matches, false approvals, clarification holds, missing outputs and disagreements. Runs are sequential and cancellable; export preserves raw provider outputs and failures. This uses the configured model and can incur API charges. No model calls run on page load. Six permissioned held-out merchant posters and live Test Mode evidence remain required for a full evaluation.
 
 Rescore the exported report with `node scripts/evaluate.mjs path/to/offer-extraction-benchmark.json`. Without a report, the CLI returns `not_run`.
+
+## Test integration verification
+
+Start the local app with network access, then run `scripts/verify-test-integration.mjs` with `TEST_OFFER_ID` set to your active Test Mode offer ID. This explicitly creates a synthetic S01 review and one unpaid test order. It checks poster storage, extraction, boundary analysis, database persistence and order creation. It does not complete Checkout or claim payment capture. Synthetic clarification is recorded against the frozen fixture when requested by the model.
+
+Hosted secrets are configured separately from `.dev.vars`. Keep the deployment owner-private while it uses a single merchant account. A final merchant-assisted Checkout is required to validate captured-payment evidence.
