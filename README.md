@@ -2,6 +2,10 @@
 
 **Will checkout honor the advertised discount?**
 
+Public website: https://offer-checker.karthivel875.workers.dev
+
+Visitors can explore local examples and rule comparisons. Google sign-in restricts saved reviews, AI extraction, uploads and test payments to the configured owner. See [Cloudflare setup](docs/CLOUDFLARE.md).
+
 A merchant uploads an English or Hinglish offer poster, confirms its terms, and compares them with merchant-declared checkout settings. Offer Checker chooses purchases that expose a disagreement, supports merchant-assisted Razorpay Test Mode checkout, and keeps payment evidence separate from predictions.
 
 Built as an independent project for the Razorpay AI Builder program. Not an official Razorpay product.
@@ -31,11 +35,12 @@ A ₹1,000-only test misses the problem. The exact threshold exposes it. These a
 
 ## Current validation status
 
-The core tests, type check and production build have been run locally. Gemini extraction, Neon persistence and Razorpay Test Mode order creation have been exercised through the local app API with configured credentials. No captured payment, merchant validation or corpus-level extraction accuracy score is claimed. Browser-based visual QA was unavailable in the build session.
+As of December 4, 2026, the project is packaged as a working product using Razorpay Test Mode. Gemini sample extraction, Neon persistence, Test Mode order creation and one captured card-control payment have been exercised. The corrected v2 rule is saved separately from v1; v1's card evidence does not count toward v2. All three v2 UPI payments remain unverified because the tested desktop checkout exposes only QR. The cause of that limitation is not established. Corpus-level extraction accuracy and merchant validation remain unmeasured.
 
+See [PROJECT_HANDOFF.md](PROJECT_HANDOFF.md) for the delivery summary, verified boundaries and remaining work.
 New workspaces start empty, with an optional example and manual rule confirmation. Saved reviews load after sign-in when the database is configured. Browser drafts are not the durable evidence store. Real checkout requires PostgreSQL so attempts cannot silently become ephemeral.
 
-See the [dated verification record](evaluation/RESULTS.md) for the latest local check results and the deterministic strategy comparison. Image extraction and real payment results remain unmeasured.
+See the [dated verification record](evaluation/RESULTS.md) for the latest local check results and the deterministic strategy comparison. Corpus-level extraction accuracy and UPI discount application remain unmeasured.
 
 ## Run locally
 
@@ -123,11 +128,11 @@ The second reports **not_run** for the new adversarial image corpus until real p
 
 ## Scope and limitations
 
-One flat instant discount, UPI, INR, custom Razorpay Checkout. Card tests are prediction-only in this release. Percentage discounts, cashback, date restrictions, tax bases, exclusions and ambiguous caps are held for clarification. AI-generated fields always require merchant confirmation.
+One flat instant discount, UPI, INR, custom Razorpay Checkout. A separate card Test Mode control verifies payment plumbing without validating the UPI offer. Percentage discounts, cashback, date restrictions, tax bases, exclusions and ambiguous caps are held for clarification. AI-generated fields always require merchant confirmation.
 
 The system compares merchant-entered settings; it does not claim to have fetched or changed Dashboard rules. An associated offer ID does not establish causation. Offer attribution deliberately remains unresolved.
 
-Extraction currently executes in a server request, and verification retries are merchant-triggered. An unattended durable worker queue is not yet implemented. Real database behavior, offer eligibility, capture responses, model quality and before/after merchant validation remain the next integration milestones.
+Extraction currently executes in a server request, and verification retries are merchant-triggered. An unattended durable worker queue is not yet implemented. UPI offer eligibility and captured charges, corpus-level model quality, and before/after merchant validation remain unvalidated.
 
 
 ### Review fixes (December 2026)
@@ -138,7 +143,7 @@ Server replays require an earlier saved version owned by the current merchant. T
 
 Saved checkout order IDs restore the retry action through **Load saved runs**, even after a lost callback or browser restart. Retry fetches the order and its payments directly from Razorpay using server credentials and the stored merchant-owned context. The signed callback verification path remains in place. Recovery does not create or capture payments. See [Razorpay's order payment API](https://github.com/razorpay/razorpay-node/blob/master/documents/order.md#fetch-payments-for-an-order).
 
-Evidence selection uses checkout creation time first, then provider payment creation time; rechecking an older attempt cannot replace the newest checkout. All payment records remain stored. The automated regression suite covers these policies with mocked provider calls; live Razorpay/PostgreSQL and browser verification remain outstanding.
+Evidence selection uses checkout creation time first, then provider payment creation time; rechecking an older attempt cannot replace the newest checkout. All payment records remain stored. The automated regression suite covers these policies with mocked provider calls; the dated verification record distinguishes exercised integrations from remaining UPI and browser coverage.
 
 
 ### Investigation and benchmark workspace
@@ -162,3 +167,7 @@ Razorpay controls the available UPI interface. If Checkout shows a UPI ID field,
 Use the separate planned card control to test the payment plumbing. It creates a full-cart Test Mode order without attaching the selected UPI offer and displays only cards. Its captured payment is recorded against the card case and never advances the UPI verification count. This validates payment processing only, not application of the UPI offer. The initial Checkout price is the order amount, not evidence of the final captured charge.
 
 References: [Razorpay test cards](https://razorpay.com/docs/payments/payments/test-card-details), [UPI test IDs](https://razorpay.com/docs/payments/payments/test-upi-details), and [Checkout method configuration](https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/configure-payment-methods/sample-code/).
+
+## Independent Cloudflare hosting
+
+The optional standalone build uses your Cloudflare account and owner-only Google authentication. See [Cloudflare deployment](docs/CLOUDFLARE.md). `npm run deploy:cloudflare` is separate from the existing Sites build. Account authorization, Neon poster storage, Google OAuth, and hosted secrets must be configured before a working migration is complete.

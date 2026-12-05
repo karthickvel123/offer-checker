@@ -1,3 +1,18 @@
+# Delivery status - December 4, 2026
+
+This section supersedes earlier pending-status statements below; those entries preserve the history of narrower checks.
+
+- Direct PostgreSQL inspection confirmed New UPI offer v1 (exclusive minimum) and v2 (inclusive minimum) as separate saved records.
+- The verified INR 999.01 card-control payment belongs to v1. No v2 payment evidence was present at the final database inspection.
+- For v2, expected UPI charges are INR 998.99, INR 799.00 and INR 799.01 for carts INR 998.99, INR 999.00 and INR 999.01 respectively. These are predictions, not observed charges.
+- Desktop Chrome checkout was exercised on December 3: the Razorpay Test Mode banner and QR-only UPI interface were observed. No VPA input or simulation button was available. The diagnostic checkout was exited without completing payment.
+- Source review found a UPI method restriction, but no forced QR flow. The account/provider cause is unconfirmed. Support clarification is pending; no support request was sent by the agent.
+- UPI verification remains 0 of 3. No live-money, production-readiness, corpus-accuracy or official Razorpay endorsement claim is made.
+
+See [project handoff](../PROJECT_HANDOFF.md) for packaging scope and run instructions.
+
+---
+
 ## Checkout correction - December 3, 2026
 
 53 tests and TypeScript checking passed. The local API created an unpaid card-control Test Mode order for INR 999.01 and persisted its checkout attempt. The selected UPI offer is omitted from card-control requests. Neither card capture nor the QR-only UPI flow has been completed; the UPI discount remains unverified. Earlier prediction-only card limitations below describe the earlier version.

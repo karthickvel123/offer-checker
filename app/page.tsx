@@ -234,7 +234,7 @@ export default function Home() {
   async function analyze() {
     setBusy("analyze");
     try {
-      if (run.replay && !status.database) {
+      if (!status.database) {
         const cases = plan(run.poster, run.settings, run.replay);
         setRuns((prev) =>
           prev.map((r) =>
@@ -249,7 +249,7 @@ export default function Home() {
           ),
         );
         setNotice(
-          "Local replay complete: original purchases compared. This is a prediction, not payment evidence. Connect PostgreSQL and rerun for server-validated replay.",
+          "Local comparison complete. These are predictions, not verified payments. Cloud services are restricted to the workspace owner.",
         );
         return;
       }
@@ -548,12 +548,13 @@ export default function Home() {
             {!status.authenticated && (
               <a
                 className="text-button"
-                href="/signin-with-chatgpt?return_to=/"
+                href={import.meta.env.VITE_STANDALONE === "true" ? "/api/owner-login" : "/signin-with-chatgpt?return_to=/"}
                 target="_top"
               >
-                Sign in
+                {import.meta.env.VITE_STANDALONE === "true" ? "Owner sign-in" : "Sign in"}
               </a>
             )}
+            {status.authenticated && import.meta.env.VITE_STANDALONE === "true" && <form action="/api/logout" method="post"><button className="text-button" type="submit">Sign out</button></form>}
             <span className="environment">
               <i />
               {checkoutReady ? "Test mode connected" : "Setup required"}

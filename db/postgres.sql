@@ -26,3 +26,13 @@ CREATE TABLE IF NOT EXISTS payment_evidence (
 );
 CREATE INDEX IF NOT EXISTS runs_merchant_created ON offer_runs(merchant_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS attempts_merchant_run ON checkout_attempts(merchant_id, run_id, version);
+
+-- Private, size-limited image storage for the independent Cloudflare deployment.
+CREATE TABLE IF NOT EXISTS poster_objects (
+  merchant_id text NOT NULL,
+  object_key text NOT NULL,
+  content_type text NOT NULL CHECK (content_type IN ('image/png', 'image/jpeg', 'image/webp')),
+  image_bytes bytea NOT NULL CHECK (octet_length(image_bytes) BETWEEN 1 AND 5242880),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (merchant_id, object_key)
+);
