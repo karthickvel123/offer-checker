@@ -14,3 +14,5 @@ jobs:
       - run: npm test
       - run: node scripts/evaluate-boundaries.mjs
       - run: npm run build
+      - run: npm run build:cloudflare
+      - run: node scripts/smoke-cloudflare.mjs

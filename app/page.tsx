@@ -151,22 +151,12 @@ export default function Home() {
       mismatches.length === 0,
     checkoutReady = status.payments && status.database && status.signing;
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem("offer-checker-v1");
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed)) {
-          parsed.forEach((r) => {
-            validateRule(r.poster);
-            validateRule(r.settings);
-            if (!r.evidence || !Array.isArray(r.cases)) throw new Error();
-          });
-          setRuns(parsed);
-        }
-      }
-    } catch {
-      setNotice("Saved drafts could not be loaded. You can start a new review or load saved reviews.");
-    }
+    // Private reviews stay in memory until saved to the server or exported.
+    try { localStorage.removeItem("offer-checker-v1"); } catch { /* Storage may be disabled. */ }
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) window.location.reload();
+    };
+    window.addEventListener("pageshow", onPageShow);
     let savedOfferId: string | null = null;
     try { savedOfferId = localStorage.getItem("offer-checker-offer-id"); } catch { /* Storage may be disabled. */ }
     if (savedOfferId) setOfferId(savedOfferId);
@@ -177,15 +167,8 @@ export default function Home() {
       })
       .catch(() => setNotice("Could not read connection status."));
     setReady(true);
+    return () => window.removeEventListener("pageshow", onPageShow);
   }, []);
-  useEffect(() => {
-    if (ready)
-      try {
-        localStorage.setItem("offer-checker-v1", JSON.stringify(runs));
-      } catch {
-        setNotice("Browser storage is full. Export your report to keep it.");
-      }
-  }, [runs, ready]);
   useEffect(() => {
     if (ready) {
       try { localStorage.setItem("offer-checker-offer-id", offerId); } catch { /* Optional local preference. */ }
@@ -554,7 +537,7 @@ export default function Home() {
                 {import.meta.env.VITE_STANDALONE === "true" ? "Owner sign-in" : "Sign in"}
               </a>
             )}
-            {status.authenticated && import.meta.env.VITE_STANDALONE === "true" && <form action="/api/logout" method="post"><button className="text-button" type="submit">Sign out</button></form>}
+            {status.authenticated && import.meta.env.VITE_STANDALONE === "true" && <form action="/api/logout" method="post" onSubmit={() => { setRuns([]); setSelected(0); try { localStorage.removeItem("offer-checker-v1"); } catch { /* Best effort legacy cleanup. */ } }}><button className="text-button" type="submit">Sign out</button></form>}
             <span className="environment">
               <i />
               {checkoutReady ? "Test mode connected" : "Setup required"}

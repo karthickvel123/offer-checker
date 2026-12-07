@@ -38,7 +38,7 @@ A ₹1,000-only test misses the problem. The exact threshold exposes it. These a
 As of December 4, 2026, the project is packaged as a working product using Razorpay Test Mode. Gemini sample extraction, Neon persistence, Test Mode order creation and one captured card-control payment have been exercised. The corrected v2 rule is saved separately from v1; v1's card evidence does not count toward v2. All three v2 UPI payments remain unverified because the tested desktop checkout exposes only QR. The cause of that limitation is not established. Corpus-level extraction accuracy and merchant validation remain unmeasured.
 
 See [PROJECT_HANDOFF.md](PROJECT_HANDOFF.md) for the delivery summary, verified boundaries and remaining work.
-New workspaces start empty, with an optional example and manual rule confirmation. Saved reviews load after sign-in when the database is configured. Browser drafts are not the durable evidence store. Real checkout requires PostgreSQL so attempts cannot silently become ephemeral.
+New workspaces start empty, with an optional example and manual rule confirmation. Saved reviews load after sign-in when the database is configured. Unsaved reviews are held in memory and are lost on refresh; save signed-in reviews to PostgreSQL or export them before leaving. Private reviews are never restored from browser storage. Real checkout requires PostgreSQL so attempts cannot silently become ephemeral.
 
 See the [dated verification record](evaluation/RESULTS.md) for the latest local check results and the deterministic strategy comparison. Corpus-level extraction accuracy and UPI discount application remain unmeasured.
 
@@ -84,14 +84,15 @@ For Gemini, create a key in [Google AI Studio](https://aistudio.google.com/apike
 
 Provider priority is Gemini, then OpenRouter, then OpenAI. Either nonempty setting for a higher-priority provider selects it; incomplete configuration never silently uses another provider. Clear both settings for a provider to switch away. OpenRouter requires a full provider/model ID. OpenRouter and OpenAI use Responses APIs. All providers retain the same schema validation, timeout, source-quote checks and merchant confirmation. Configuration readiness is not proof of successful authentication. Restart the local app after editing `.dev.vars`; local settings do not configure the hosted site.
 
-Private R2 storage is declared as `BUCKET` in `.openai/hosting.json`; Sites provisions it for hosted use and emulates it locally. PostgreSQL remains an external owner-configured service. The initial hosted application must remain owner-private because it uses one configured merchant account.
+The public deployment uses standalone Cloudflare Workers, Neon PostgreSQL for reviews and poster storage, and owner-only Google sign-in. Follow [Cloudflare setup](docs/CLOUDFLARE.md); R2 and Cloudflare Zero Trust are not required. The default local development command retains the original Sites mock-auth preview.
 
 ## Verify
 
 ```sh
 npm test
 npm run typecheck
-npm run build
+npm run build:cloudflare
+node scripts/smoke-cloudflare.mjs
 # With the local development server running:
 node scripts/smoke.mjs
 node scripts/evaluate.mjs
@@ -158,7 +159,7 @@ Rescore the exported report with `node scripts/evaluate.mjs path/to/offer-extrac
 
 Start the local app with network access, then run `scripts/verify-test-integration.mjs` with `TEST_OFFER_ID` set to your active Test Mode offer ID. This explicitly creates a synthetic S01 review and one unpaid test order. It checks poster storage, extraction, boundary analysis, database persistence and order creation. It does not complete Checkout or claim payment capture. Synthetic clarification is recorded against the frozen fixture when requested by the model.
 
-Hosted secrets are configured separately from `.dev.vars`. Keep the deployment owner-private while it uses a single merchant account. A final merchant-assisted Checkout is required to validate captured-payment evidence.
+Hosted secrets are configured separately from `.dev.vars`. Public visitors can use local examples; Google owner authentication protects saved reviews, extraction, uploads and payment controls. A final merchant-assisted Checkout is required to validate captured-payment evidence.
 
 ## QR-only UPI Test Mode checkout
 
@@ -170,4 +171,4 @@ References: [Razorpay test cards](https://razorpay.com/docs/payments/payments/te
 
 ## Independent Cloudflare hosting
 
-The optional standalone build uses your Cloudflare account and owner-only Google authentication. See [Cloudflare deployment](docs/CLOUDFLARE.md). `npm run deploy:cloudflare` is separate from the existing Sites build. Account authorization, Neon poster storage, Google OAuth, and hosted secrets must be configured before a working migration is complete.
+The public website uses the standalone build in your Cloudflare account with owner-only Google authentication. See [Cloudflare deployment](docs/CLOUDFLARE.md). `npm run deploy:cloudflare` is separate from the existing Sites build. Account authorization, Neon poster storage, Google OAuth, and hosted secrets must be configured before a working migration is complete.
